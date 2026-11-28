@@ -14,7 +14,11 @@ function isDashboard(pathname: string) {
 }
 
 function isProtected(pathname: string) {
-  return isDashboard(pathname) || pathname === "/access";
+  return (
+    isDashboard(pathname) ||
+    pathname === "/access" ||
+    pathname === "/sign-up/complete"
+  );
 }
 const clerkConfigured = Boolean(
   process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && process.env.CLERK_SECRET_KEY,

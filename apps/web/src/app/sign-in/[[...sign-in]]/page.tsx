@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default function SignInPage() {
   return (
     <AuthPage>
-      <SignIn />
+      <SignIn signUpForceRedirectUrl="/sign-up/complete" />
     </AuthPage>
   );
 }

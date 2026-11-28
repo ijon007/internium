@@ -1,5 +1,5 @@
 import { paginationOptsValidator } from "convex/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import {
   type MutationCtx,
@@ -168,15 +168,38 @@ const profileFields = {
   role,
   className: v.optional(v.string()),
   company: v.optional(v.string()),
+  birthDate: v.optional(v.string()),
 };
 const status = v.union(v.literal("active"), v.literal("inactive"));
+
+export const classOptions = query({
+  args: {},
+  handler: async (ctx) => {
+    const { user } = await getAccount(ctx);
+    if (user?.role !== "admin" || user.status === "inactive") return [];
+    const classes = await ctx.db.query("coordinatorClasses").collect();
+    return classes.filter((item) => !item.archived).map((item) => item.name);
+  },
+});
 
 export const directory = query({
   args: {},
   handler: async (ctx) => {
     const { user } = await getAccount(ctx);
     if (user?.role !== "admin" || user.status === "inactive") return null;
-    const accounts = await ctx.db.query("users").order("desc").collect();
+    const [accounts, roster, classes] = await Promise.all([
+      ctx.db.query("users").order("desc").collect(),
+      ctx.db.query("coordinatorStudents").collect(),
+      ctx.db.query("coordinatorClasses").collect(),
+    ]);
+    const classNames = new Map(classes.map((item) => [item._id, item.name]));
+    const studentClasses = new Map(
+      roster.flatMap((item) =>
+        item.classId
+          ? [[item.email, classNames.get(item.classId)] as const]
+          : [],
+      ),
+    );
     return accounts.flatMap((account) =>
       account.role
         ? [
@@ -187,8 +210,12 @@ export const directory = query({
               role: account.role,
               status: account.status ?? ("active" as const),
               createdAt: account.createdAt,
-              className: account.className,
+              className:
+                account.role === "student"
+                  ? (studentClasses.get(account.email) ?? account.className)
+                  : undefined,
               company: account.company,
+              birthDate: account.birthDate,
             },
           ]
         : [],
@@ -268,11 +295,40 @@ export const updateAccount = mutation({
     const updatedProfile = profile && {
       ...profile,
       email: normalizeEmail(profile.email),
+      birthDate:
+        profile.birthDate === undefined
+          ? user.birthDate
+          : validateBirthDate(profile.birthDate),
       className: targetRole === "student" ? profile.className : undefined,
       company: targetRole === "business-mentor" ? profile.company : undefined,
       role: targetRole,
     };
     if (updatedProfile) {
+      if (targetRole === "student") {
+        const roster = await ctx.db
+          .query("coordinatorStudents")
+          .withIndex("by_email", (q) => q.eq("email", user.email))
+          .unique();
+        const currentClass = roster?.classId
+          ? await ctx.db.get(roster.classId)
+          : null;
+        if (
+          updatedProfile.className !== (currentClass?.name ?? user.className)
+        ) {
+          const classes = await ctx.db.query("coordinatorClasses").collect();
+          const group = classes.find(
+            (item) => !item.archived && item.name === updatedProfile.className,
+          );
+          if (updatedProfile.className && !group)
+            throw new Error("Choose an active class");
+          if (roster) {
+            await ctx.db.patch(roster._id, {
+              classId: group?._id,
+              mentorTeacherId: undefined,
+            });
+          }
+        }
+      }
       await ctx.db.patch(id, updatedProfile);
     } else {
       await ctx.db.patch(id, {
@@ -295,6 +351,7 @@ export const updateAccount = mutation({
       const fields = [
         ["name", updatedProfile.name, user.name],
         ["email", updatedProfile.email, user.email],
+        ["date of birth", updatedProfile.birthDate, user.birthDate],
         ["class", updatedProfile.className, user.className],
         ["company", updatedProfile.company, user.company],
       ]
@@ -418,5 +475,34 @@ export const updateOwnProfile = mutation({
       name: displayName,
       phone: contactPhone || undefined,
     });
+  },
+});
+
+function validateBirthDate(value: string) {
+  if (!value) return undefined;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
+    !Number.isFinite(parsed.getTime()) ||
+    parsed.toISOString().slice(0, 10) !== value ||
+    value < "1900-01-01" ||
+    value > new Date().toISOString().slice(0, 10)
+  ) {
+    throw new ConvexError(
+      "Enter a valid date of birth that is not in the future.",
+    );
+  }
+  return value;
+}
+
+export const storeSignupBirthDate = mutation({
+  args: { birthDate: v.string() },
+  handler: async (ctx, { birthDate }) => {
+    const { user } = await getAccount(ctx);
+    if (!user || user.status === "inactive")
+      throw new ConvexError("Account access required");
+    if (user.birthDate) return;
+    const date = validateBirthDate(birthDate);
+    if (date) await ctx.db.patch(user._id, { birthDate: date });
   },
 });

@@ -1,7 +1,6 @@
 "use client";
 
-import { SHEET_LIST, SHEET_ROW, SheetBody, SheetSection } from "@/components/sheet-section";
-import { ICON_WEIGHT } from "@/constants/navigation";
+import { api } from "@internium/backend/convex/_generated/api";
 import { Button } from "@internium/ui/components/button";
 import { Field, FieldGroup, FieldLabel } from "@internium/ui/components/field";
 import { Input } from "@internium/ui/components/input";
@@ -21,6 +20,7 @@ import {
   PlusIcon,
   TrashIcon,
 } from "@phosphor-icons/react";
+import { useMutation } from "convex/react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -31,17 +31,20 @@ import {
   PRESS,
 } from "@/components/admin/admin-table";
 import {
-  CLASSES,
-  COMPANIES,
-  type Company,
-  type Mentor,
-  STUDENTS,
-} from "@/constants/coordinator";
-import { cn } from "@/lib/utils";
+  SHEET_LIST,
+  SHEET_ROW,
+  SheetBody,
+  SheetSection,
+} from "@/components/sheet-section";
+import type { Company, Mentor } from "@/constants/coordinator";
+import { ICON_WEIGHT } from "@/constants/navigation";
+import { useCoordinatorWorkspace } from "@/hooks/use-coordinator-workspace";
 import { useRetained } from "@/hooks/use-retained";
+import { coordinatorError } from "@/lib/coordinator-files";
+import { cn } from "@/lib/utils";
 
 const EMPTY_COMPANY: Company = {
-  id: "",
+  id: "new",
   name: "",
   contact: "",
   email: "",
@@ -51,7 +54,8 @@ const EMPTY_COMPANY: Company = {
 };
 
 export function CoordinatorCompanies() {
-  const [companies, setCompanies] = useState(COMPANIES);
+  const { companies, students: STUDENTS } = useCoordinatorWorkspace();
+  const saveCompany = useMutation(api.coordinator.saveCompany);
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
   const visible = companies.filter((c) =>
@@ -59,7 +63,7 @@ export function CoordinatorCompanies() {
   );
   const open =
     openId === "new"
-      ? { ...EMPTY_COMPANY, id: "new" }
+      ? EMPTY_COMPANY
       : (companies.find((c) => c.id === openId) ?? null);
   const shown = useRetained(open);
 
@@ -115,7 +119,9 @@ export function CoordinatorCompanies() {
               {c.contact}
               <span className="ml-1.5 text-muted-foreground">{c.email}</span>
             </td>
-            <td className={CELL}>{c.mentors.map((m) => m.name).join(", ") || "—"}</td>
+            <td className={CELL}>
+              {c.mentors.map((m) => m.name).join(", ") || "—"}
+            </td>
             <td className={cn(CELL, "text-right tabular-nums")}>
               {STUDENTS.filter((s) => s.companyId === c.id).length}
             </td>
@@ -129,13 +135,12 @@ export function CoordinatorCompanies() {
           company={shown}
           onClose={() => setOpenId(null)}
           onSave={(next) => {
-            setCompanies((cur) =>
-              next.id === "new"
-                ? [...cur, { ...next, id: `co-${Date.now()}` }]
-                : cur.map((c) => (c.id === next.id ? next : c)),
-            );
-            toast.success(`${next.name} saved`);
-            setOpenId(null);
+            const { id, ...company } = next;
+            const existing = companies.find((item) => item.id === id);
+            void saveCompany({ ...company, id: existing?.id }).then(() => {
+              toast.success(`${next.name} saved`);
+              setOpenId(null);
+            }, coordinatorError);
           }}
         />
       ) : null}
@@ -154,6 +159,7 @@ function CompanySheet({
   onClose: () => void;
   onSave: (company: Company) => void;
 }) {
+  const { classes: CLASSES, students: STUDENTS } = useCoordinatorWorkspace();
   const [draft, setDraft] = useState(company);
   const [editing, setEditing] = useState<string | null>(null);
 
@@ -161,8 +167,7 @@ function CompanySheet({
     if (!open) return;
     setDraft(company);
     setEditing(null);
-    // biome-ignore lint/correctness/useExhaustiveDependencies: reset when the sheet opens
-  }, [open, company.id]);
+  }, [open, company]);
   const placed = STUDENTS.filter((s) => s.companyId === company.id);
   const isNew = company.id === "new";
 
@@ -196,18 +201,21 @@ function CompanySheet({
 
         <SheetBody>
           <SheetSection title="Details">
-          <FieldGroup className="grid grid-cols-2 gap-3">
-            {fields.map(([key, label]) => (
-              <Field key={key} className={cn(key === "address" && "col-span-2")}>
-                <FieldLabel htmlFor={`company-${key}`}>{label}</FieldLabel>
-                <Input
-                  id={`company-${key}`}
-                  value={draft[key]}
-                  onChange={(e) => set(key, e.target.value)}
-                />
-              </Field>
-            ))}
-          </FieldGroup>
+            <FieldGroup className="grid grid-cols-2 gap-3">
+              {fields.map(([key, label]) => (
+                <Field
+                  key={key}
+                  className={cn(key === "address" && "col-span-2")}
+                >
+                  <FieldLabel htmlFor={`company-${key}`}>{label}</FieldLabel>
+                  <Input
+                    id={`company-${key}`}
+                    value={draft[key]}
+                    onChange={(e) => set(key, e.target.value)}
+                  />
+                </Field>
+              ))}
+            </FieldGroup>
           </SheetSection>
 
           <SheetSection
@@ -220,7 +228,10 @@ function CompanySheet({
                 className={PRESS}
                 onClick={() => {
                   const id = `m-${Date.now()}`;
-                  set("mentors", [...draft.mentors, { id, name: "", email: "", phone: "" }]);
+                  set("mentors", [
+                    ...draft.mentors,
+                    { id, name: "", email: "", phone: "" },
+                  ]);
                   setEditing(id);
                 }}
               >
@@ -240,12 +251,16 @@ function CompanySheet({
                         autoFocus
                         placeholder="Name"
                         value={m.name}
-                        onChange={(e) => setMentor(m.id, { name: e.target.value })}
+                        onChange={(e) =>
+                          setMentor(m.id, { name: e.target.value })
+                        }
                       />
                       <Input
                         placeholder="Email"
                         value={m.email}
-                        onChange={(e) => setMentor(m.id, { email: e.target.value })}
+                        onChange={(e) =>
+                          setMentor(m.id, { email: e.target.value })
+                        }
                       />
                       <Button
                         variant="ghost"
@@ -260,7 +275,9 @@ function CompanySheet({
                   ) : (
                     <li key={m.id} className={cn(SHEET_ROW, "group py-1")}>
                       <span className="font-medium">{m.name}</span>
-                      <span className="truncate text-muted-foreground">{m.email}</span>
+                      <span className="truncate text-muted-foreground">
+                        {m.email}
+                      </span>
                       <span className="ml-auto flex opacity-100 transition-opacity duration-150 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-within:opacity-100">
                         <Button
                           variant="ghost"
@@ -302,7 +319,8 @@ function CompanySheet({
                       <span className="font-medium">{s.name}</span>
                       <span className="text-muted-foreground">
                         {CLASSES.find((c) => c.id === s.classId)?.name} ·{" "}
-                        {draft.mentors.find((m) => m.id === s.mentorId)?.name ?? "No mentor"}
+                        {draft.mentors.find((m) => m.id === s.mentorId)?.name ??
+                          "No mentor"}
                       </span>
                     </li>
                   ))}
@@ -320,10 +338,17 @@ function CompanySheet({
             className={PRESS}
             disabled={!draft.name.trim()}
             onClick={() =>
-              onSave({ ...draft, mentors: draft.mentors.filter((m) => m.name.trim()) })
+              onSave({
+                ...draft,
+                mentors: draft.mentors.filter((m) => m.name.trim()),
+              })
             }
           >
-            {isNew ? <BuildingsIcon weight={ICON_WEIGHT} /> : <CheckIcon weight={ICON_WEIGHT} />}
+            {isNew ? (
+              <BuildingsIcon weight={ICON_WEIGHT} />
+            ) : (
+              <CheckIcon weight={ICON_WEIGHT} />
+            )}
             {isNew ? "Add company" : "Save"}
           </Button>
         </SheetFooter>

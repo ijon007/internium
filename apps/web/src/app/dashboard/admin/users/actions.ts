@@ -39,6 +39,7 @@ function normalizedProfile(profile: Profile) {
     email,
     role: profile.role,
     className: profile.role === "student" ? profile.className : undefined,
+    birthDate: profile.birthDate,
     company:
       profile.role === "business-mentor" ? profile.company?.trim() : undefined,
   };

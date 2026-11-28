@@ -1,7 +1,6 @@
 "use client";
 
-import { SHEET_LIST, SHEET_ROW, SheetBody, SheetSection, SheetStats } from "@/components/sheet-section";
-import { ICON_WEIGHT } from "@/constants/navigation";
+import { api } from "@internium/backend/convex/_generated/api";
 import { Button } from "@internium/ui/components/button";
 import { Checkbox } from "@internium/ui/components/checkbox";
 import {
@@ -49,6 +48,7 @@ import {
   UserIcon,
   UserPlusIcon,
 } from "@phosphor-icons/react";
+import { useConvex, useMutation } from "convex/react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -60,33 +60,48 @@ import {
   formatDate,
   PRESS,
 } from "@/components/admin/admin-table";
-import { DocumentViewer } from "@/components/documents/document-viewer";
-import { studentDocFile, type ViewerFile } from "@/lib/document-files";
 import { DocumentStatusBadge } from "@/components/coordinator/document-status";
 import { GenerateDocumentDialog } from "@/components/coordinator/generate-document-dialog";
+import { DocumentViewer } from "@/components/documents/document-viewer";
 import {
-  CLASSES,
-  COMPANIES,
+  SHEET_LIST,
+  SHEET_ROW,
+  SheetBody,
+  SheetSection,
+  SheetStats,
+} from "@/components/sheet-section";
+import {
   DOCUMENT_STATUS_LABELS,
   DOCUMENT_TYPES,
   docProgress,
-  STUDENTS,
-  type Student,
-  teacherName,
 } from "@/constants/coordinator";
-import { cn } from "@/lib/utils";
+import { ICON_WEIGHT } from "@/constants/navigation";
+import { useCoordinatorWorkspace } from "@/hooks/use-coordinator-workspace";
 import { useRetained } from "@/hooks/use-retained";
-
-const ACTIVE_CLASSES = CLASSES.filter((c) => !c.archived);
-const className_ = (id: string) => CLASSES.find((c) => c.id === id)?.name ?? "—";
-const company = (id?: string) => COMPANIES.find((c) => c.id === id);
-const mentor = (companyId?: string, mentorId?: string) =>
-  company(companyId)?.mentors.find((m) => m.id === mentorId);
+import {
+  coordinatorError,
+  exportCoordinatorReport,
+  openCoordinatorDocument,
+} from "@/lib/coordinator-files";
+import { parseStudentCsv } from "@/lib/coordinator-import";
+import type { ViewerFile } from "@/lib/document-files";
+import { cn } from "@/lib/utils";
 
 type Placement = "all" | "assigned" | "unassigned";
 
 export function CoordinatorStudents() {
-  const [students, setStudents] = useState(STUDENTS);
+  const {
+    classes: CLASSES,
+    companies: COMPANIES,
+    students,
+  } = useCoordinatorWorkspace();
+  const assign = useMutation(api.coordinator.assign);
+  const saveStudents = useMutation(api.coordinator.saveStudents);
+  const className_ = (id: string) =>
+    CLASSES.find((c) => c.id === id)?.name ?? "—";
+  const company = (id?: string) => COMPANIES.find((c) => c.id === id);
+  const mentor = (companyId?: string, mentorId?: string) =>
+    company(companyId)?.mentors.find((m) => m.id === mentorId);
   const [query, setQuery] = useState("");
   const [classId, setClassId] = useState("all");
   const [companyId, setCompanyId] = useState("all");
@@ -110,14 +125,11 @@ export function CoordinatorStudents() {
       (placement === "all" ||
         (placement === "unassigned" ? !s.companyId : Boolean(s.companyId))),
   );
-  const allChecked = visible.length > 0 && visible.every((s) => selected.includes(s.id));
+  const allChecked =
+    visible.length > 0 && visible.every((s) => selected.includes(s.id));
   const open = students.find((s) => s.id === openId) ?? null;
   const shown = useRetained(open);
   const shownAssign = useRetained(assignIds);
-
-  function patch(ids: string[], data: Partial<Student>) {
-    setStudents((cur) => cur.map((s) => (ids.includes(s.id) ? { ...s, ...data } : s)));
-  }
 
   return (
     <AdminPage
@@ -125,7 +137,11 @@ export function CoordinatorStudents() {
       description="Placements, documents, and absences for every student."
       actions={
         <>
-          <Button variant="outline" className={PRESS} onClick={() => setImporting(true)}>
+          <Button
+            variant="outline"
+            className={PRESS}
+            onClick={() => setImporting(true)}
+          >
             <FileArrowUpIcon weight={ICON_WEIGHT} />
             Import
           </Button>
@@ -182,7 +198,9 @@ export function CoordinatorStudents() {
 
       {selected.length > 0 ? (
         <div className="flex items-center gap-2 rounded-lg bg-muted/60 px-3 py-1.5 text-xs">
-          <span className="font-medium tabular-nums">{selected.length} selected</span>
+          <span className="font-medium tabular-nums">
+            {selected.length} selected
+          </span>
           <Button
             size="sm"
             variant="ghost"
@@ -191,7 +209,11 @@ export function CoordinatorStudents() {
           >
             Clear
           </Button>
-          <Button size="sm" className={PRESS} onClick={() => setAssignIds(selected)}>
+          <Button
+            size="sm"
+            className={PRESS}
+            onClick={() => setAssignIds(selected)}
+          >
             <BuildingsIcon weight={ICON_WEIGHT} />
             Assign
           </Button>
@@ -233,13 +255,19 @@ export function CoordinatorStudents() {
               onClick={() => setOpenId(s.id)}
               className="cursor-pointer transition-colors hover:bg-muted/40"
             >
-              <td className={CELL} onClick={(e) => e.stopPropagation()}>
+              <td
+                className={CELL}
+                onClick={(e) => e.stopPropagation()}
+                onKeyDown={(e) => e.stopPropagation()}
+              >
                 <Checkbox
                   aria-label={`Select ${s.name}`}
                   checked={selected.includes(s.id)}
                   onCheckedChange={(checked) =>
                     setSelected((cur) =>
-                      checked ? [...cur, s.id] : cur.filter((id) => id !== s.id),
+                      checked
+                        ? [...cur, s.id]
+                        : cur.filter((id) => id !== s.id),
                     )
                   }
                 />
@@ -249,20 +277,33 @@ export function CoordinatorStudents() {
               <td className={cn(CELL, !s.companyId && "text-muted-foreground")}>
                 {company(s.companyId)?.name ?? "Unassigned"}
               </td>
-              <td className={CELL}>{mentor(s.companyId, s.mentorId)?.name ?? "—"}</td>
+              <td className={CELL}>
+                {mentor(s.companyId, s.mentorId)?.name ?? "—"}
+              </td>
               <td className={CELL}>
                 <div className="flex items-center gap-2">
                   <span className="w-6 text-muted-foreground tabular-nums">
                     {done}/{DOCUMENT_TYPES.length}
                   </span>
-                  <Progress value={(done / DOCUMENT_TYPES.length) * 100} className="w-16" />
+                  <Progress
+                    value={(done / DOCUMENT_TYPES.length) * 100}
+                    className="w-16"
+                  />
                 </div>
               </td>
-              <td className={CELL} onClick={(e) => e.stopPropagation()}>
+              <td
+                className={CELL}
+                onClick={(e) => e.stopPropagation()}
+                onKeyDown={(e) => e.stopPropagation()}
+              >
                 <DropdownMenu>
                   <DropdownMenuTrigger
                     render={
-                      <Button variant="ghost" size="icon-sm" aria-label="Actions">
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label="Actions"
+                      >
                         <DotsThreeIcon weight="bold" />
                       </Button>
                     }
@@ -277,7 +318,17 @@ export function CoordinatorStudents() {
                       Assign
                     </DropdownMenuItem>
                     <DropdownMenuItem
-                      onClick={() => toast.success(`Report for ${s.name} exported`)}
+                      onClick={() =>
+                        exportCoordinatorReport(s.name, [
+                          ["Name", "Email", "Class", "Company"],
+                          [
+                            s.name,
+                            s.email,
+                            className_(s.classId),
+                            company(s.companyId)?.name ?? "",
+                          ],
+                        ])
+                      }
                     >
                       <ExportIcon weight={ICON_WEIGHT} />
                       Export report
@@ -288,8 +339,10 @@ export function CoordinatorStudents() {
                         <DropdownMenuItem
                           variant="destructive"
                           onClick={() => {
-                            patch([s.id], { companyId: undefined, mentorId: undefined });
-                            toast.success(`${s.name} unassigned`);
+                            void assign({ students: [s.id] }).then(
+                              () => toast.success(`${s.name} unassigned`),
+                              coordinatorError,
+                            );
                           }}
                         >
                           <TrashIcon weight={ICON_WEIGHT} />
@@ -306,19 +359,24 @@ export function CoordinatorStudents() {
       </AdminTable>
 
       <AssignDialog
-          open={assignIds !== null}
-          count={shownAssign?.length ?? 0}
-          onClose={() => setAssignIds(null)}
-          onAssign={(co, m) => {
-            if (!assignIds) return;
-            patch(assignIds, { companyId: co, mentorId: m });
-            toast.success(
-              `${assignIds.length === 1 ? "Student" : `${assignIds.length} students`} assigned to ${company(co)?.name}`,
-            );
+        open={assignIds !== null}
+        count={shownAssign?.length ?? 0}
+        onClose={() => setAssignIds(null)}
+        onAssign={(co, m) => {
+          if (!assignIds) return;
+          const selectedCompany = company(co);
+          if (!selectedCompany) return;
+          void assign({
+            students: assignIds,
+            companyId: selectedCompany.id,
+            mentorId: m,
+          }).then(() => {
+            toast.success(`Assigned to ${selectedCompany.name}`);
             setAssignIds(null);
             setSelected([]);
-          }}
-        />
+          }, coordinatorError);
+        }}
+      />
 
       {shown ? (
         <StudentSheet
@@ -332,12 +390,17 @@ export function CoordinatorStudents() {
       <AddStudentDialog
         open={adding}
         onOpenChange={setAdding}
-        onAdd={(s) => {
-          setStudents((cur) => [...cur, s]);
-          toast.success(`${s.name} added`);
-        }}
+        onAdd={(row) =>
+          saveStudents({ rows: [row] }).then(() =>
+            toast.success(`${row.name} added`),
+          )
+        }
       />
-      <ImportDialog open={importing} onOpenChange={setImporting} />
+      <ImportDialog
+        open={importing}
+        onOpenChange={setImporting}
+        onImport={(rows) => saveStudents({ rows })}
+      />
     </AdminPage>
   );
 }
@@ -353,24 +416,27 @@ function AssignDialog({
   onClose: () => void;
   onAssign: (companyId: string, mentorId: string) => void;
 }) {
+  const { companies: COMPANIES } = useCoordinatorWorkspace();
+  const company = (id?: string) => COMPANIES.find((c) => c.id === id);
   const [co, setCo] = useState(COMPANIES[0]?.id ?? "");
   const mentors = company(co)?.mentors ?? [];
   const [m, setM] = useState(mentors[0]?.id ?? "");
 
+  const firstCompanyId = COMPANIES[0]?.id ?? "";
+  const firstMentorId = COMPANIES[0]?.mentors[0]?.id ?? "";
   useEffect(() => {
     if (!open) return;
-    const first = COMPANIES[0]?.id ?? "";
-    setCo(first);
-    setM(company(first)?.mentors[0]?.id ?? "");
-  }, [open]);
-
+    setCo(firstCompanyId);
+    setM(firstMentorId);
+  }, [open, firstCompanyId, firstMentorId]);
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>Assign to company</DialogTitle>
           <DialogDescription>
-            {count === 1 ? "One student" : `${count} students`} will be placed here.
+            {count === 1 ? "One student" : `${count} students`} will be placed
+            here.
           </DialogDescription>
         </DialogHeader>
         <FieldGroup className="gap-3">
@@ -402,7 +468,11 @@ function AssignDialog({
           <Button variant="ghost" className={PRESS} onClick={onClose}>
             Cancel
           </Button>
-          <Button className={PRESS} disabled={!co || !m} onClick={() => onAssign(co, m)}>
+          <Button
+            className={PRESS}
+            disabled={!co || !m}
+            onClick={() => onAssign(co, m)}
+          >
             <BuildingsIcon weight={ICON_WEIGHT} />
             Assign
           </Button>
@@ -419,23 +489,36 @@ function AddStudentDialog({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onAdd: (student: Student) => void;
+  onAdd: (row: {
+    name: string;
+    email: string;
+    className: string;
+  }) => Promise<unknown>;
 }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [classId, setClassId] = useState(ACTIVE_CLASSES[0]?.id ?? "");
+  const { classes } = useCoordinatorWorkspace();
+  const ACTIVE_CLASSES = classes.filter((c) => !c.archived);
+  const [classId, setClassId] = useState("");
+  const [saving, setSaving] = useState(false);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>Add student</DialogTitle>
-          <DialogDescription>They get an invite to set up their account.</DialogDescription>
+          <DialogDescription>
+            Add a student to the Coordinator roster.
+          </DialogDescription>
         </DialogHeader>
         <FieldGroup className="gap-3">
           <Field>
             <FieldLabel htmlFor="student-name">Full name</FieldLabel>
-            <Input id="student-name" value={name} onChange={(e) => setName(e.target.value)} />
+            <Input
+              id="student-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
           </Field>
           <Field>
             <FieldLabel htmlFor="student-email">Email</FieldLabel>
@@ -453,37 +536,39 @@ function AddStudentDialog({
               value={classId}
               className="w-full justify-between"
               onChange={setClassId}
-              items={ACTIVE_CLASSES.map((c) => ({ value: c.id, label: c.name }))}
+              items={ACTIVE_CLASSES.map((c) => ({
+                value: c.id,
+                label: c.name,
+              }))}
             />
           </Field>
         </FieldGroup>
         <DialogFooter>
-          <Button variant="ghost" className={PRESS} onClick={() => onOpenChange(false)}>
+          <Button
+            variant="ghost"
+            className={PRESS}
+            onClick={() => onOpenChange(false)}
+          >
             Cancel
           </Button>
           <Button
             className={PRESS}
-            disabled={!name.trim() || !email.includes("@")}
+            disabled={saving || !name.trim() || !email.includes("@")}
             onClick={() => {
-              onAdd({
-                id: `s-${Date.now()}`,
-                name: name.trim(),
+              setSaving(true);
+              void onAdd({
+                name,
                 email,
-                phone: "",
-                birthDate: "",
-                classId,
-                documents: {
-                  agreement: "missing",
-                  plan: "missing",
-                  diary: "missing",
-                  evaluation: "missing",
-                  certificate: "missing",
-                },
-                absences: [],
-              });
-              setName("");
-              setEmail("");
-              onOpenChange(false);
+                className:
+                  ACTIVE_CLASSES.find((c) => c.id === classId)?.name ?? "",
+              })
+                .then(() => {
+                  setName("");
+                  setEmail("");
+                  setClassId("");
+                  onOpenChange(false);
+                }, coordinatorError)
+                .finally(() => setSaving(false));
             }}
           >
             <UserPlusIcon weight={ICON_WEIGHT} />
@@ -495,25 +580,50 @@ function AddStudentDialog({
   );
 }
 
-const PREVIEW_ROWS = [
-  ["Ana Kovač", "ana.kovac@school.app", "4A"],
-  ["Marko Petrović", "marko.p@school.app", "4A"],
-  ["Sara Ilić", "sara.ilic@school.app", "4B"],
-];
-
 function ImportDialog({
   open,
   onOpenChange,
+  onImport,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onImport: (rows: ReturnType<typeof parseStudentCsv>) => Promise<unknown>;
 }) {
   const [file, setFile] = useState<string | null>(null);
+  const [rows, setRows] = useState<ReturnType<typeof parseStudentCsv>>([]);
+  const [busy, setBusy] = useState(false);
+
+  async function read(file?: File) {
+    if (!file) return;
+    setBusy(true);
+    try {
+      if (
+        !file.name.toLowerCase().endsWith(".csv") ||
+        file.size > 5 * 1024 * 1024
+      ) {
+        toast.error("Choose a CSV file up to 5 MB.");
+        return;
+      }
+      const rows = parseStudentCsv(await file.text());
+      setRows(rows);
+      setFile(file.name);
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Could not read this CSV.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const [dragging, setDragging] = useState(false);
 
   function close(next: boolean) {
     onOpenChange(next);
-    if (!next) setFile(null);
+    if (!next) {
+      setFile(null);
+      setRows([]);
+    }
   }
 
   return (
@@ -521,13 +631,15 @@ function ImportDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Import students</DialogTitle>
-          <DialogDescription>CSV or Excel with name, email, and class columns.</DialogDescription>
+          <DialogDescription>
+            CSV with name, email, and class columns.
+          </DialogDescription>
         </DialogHeader>
         {file ? (
           <div className="flex flex-col gap-2 text-xs">
             <p className="text-muted-foreground">
               <span className="font-medium text-foreground">{file}</span> ·{" "}
-              {PREVIEW_ROWS.length} rows
+              {rows.length} rows
             </p>
             <table className="w-full overflow-hidden rounded-lg bg-muted/40">
               <thead className="text-muted-foreground">
@@ -538,7 +650,7 @@ function ImportDialog({
                 </tr>
               </thead>
               <tbody>
-                {PREVIEW_ROWS.map(([n, e, c]) => (
+                {rows.map(({ name: n, email: e, className: c }) => (
                   <tr key={e}>
                     <td className="px-2.5 py-1.5">{n}</td>
                     <td className="px-2.5 py-1.5 text-muted-foreground">{e}</td>
@@ -558,38 +670,50 @@ function ImportDialog({
             onDrop={(e) => {
               e.preventDefault();
               setDragging(false);
-              setFile(e.dataTransfer.files[0]?.name ?? "students.csv");
+              void read(e.dataTransfer.files[0]);
             }}
             className={cn(
               "flex cursor-pointer flex-col items-center gap-1 rounded-lg border border-dashed px-4 py-6 text-center text-xs transition-colors",
               dragging ? "border-primary bg-primary/5" : "hover:bg-muted/50",
             )}
           >
-            <FileArrowUpIcon weight={ICON_WEIGHT} className="size-5 text-muted-foreground" />
+            <FileArrowUpIcon
+              weight={ICON_WEIGHT}
+              className="size-5 text-muted-foreground"
+            />
             <span className="font-medium">Drop a file or click to browse</span>
-            <span className="text-muted-foreground">.csv, .xlsx up to 5 MB</span>
+            <span className="text-muted-foreground">.csv up to 5 MB</span>
             <input
               type="file"
-              accept=".csv,.xlsx,.xls"
+              accept=".csv"
               className="sr-only"
-              onChange={(e) => setFile(e.target.files?.[0]?.name ?? null)}
+              onChange={(e) => void read(e.target.files?.[0])}
             />
           </label>
         )}
         <DialogFooter>
-          <Button variant="ghost" className={PRESS} onClick={() => close(false)}>
+          <Button
+            variant="ghost"
+            className={PRESS}
+            onClick={() => close(false)}
+          >
             Cancel
           </Button>
           <Button
             className={PRESS}
-            disabled={!file}
+            disabled={!file || busy}
             onClick={() => {
-              toast.success(`${PREVIEW_ROWS.length} students imported`);
-              close(false);
+              setBusy(true);
+              void onImport(rows)
+                .then(() => {
+                  toast.success(`${rows.length} students imported`);
+                  close(false);
+                }, coordinatorError)
+                .finally(() => setBusy(false));
             }}
           >
             <UploadSimpleIcon weight={ICON_WEIGHT} />
-            Import {file ? PREVIEW_ROWS.length : ""}
+            Import {file ? rows.length : ""}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -613,16 +737,34 @@ function StudentSheet({
   onAssign,
 }: {
   open: boolean;
-  student: Student;
+  student: ReturnType<typeof useCoordinatorWorkspace>["students"][number];
   onClose: () => void;
   onAssign: () => void;
 }) {
   const [generating, setGenerating] = useState(false);
   const [viewing, setViewing] = useState<ViewerFile | null>(null);
+  const {
+    classes: CLASSES,
+    companies: COMPANIES,
+    teachers,
+  } = useCoordinatorWorkspace();
+  const client = useConvex();
+  const company = (id?: string) => COMPANIES.find((c) => c.id === id);
+  const mentor = (companyId?: string, mentorId?: string) =>
+    company(companyId)?.mentors.find((m) => m.id === mentorId);
+  const assignTeacher = useMutation(api.coordinator.assignMentorTeacher);
   const group = CLASSES.find((c) => c.id === student.classId);
+  const teacherOptions = teachers.filter((teacher) =>
+    group?.teacherIds.includes(teacher.id),
+  );
+  const assignedTeacher = teacherOptions.find(
+    (teacher) => teacher.id === student.mentorTeacherId,
+  );
   const placement = company(student.companyId);
   const hours = student.absences.reduce((sum, a) => sum + a.hours, 0);
-  const excused = student.absences.filter((a) => a.excused).reduce((sum, a) => sum + a.hours, 0);
+  const excused = student.absences
+    .filter((a) => a.excused)
+    .reduce((sum, a) => sum + a.hours, 0);
 
   return (
     <>
@@ -635,7 +777,10 @@ function StudentSheet({
             </SheetDescription>
           </SheetHeader>
 
-          <Tabs defaultValue="info" className="flex min-h-0 flex-1 flex-col gap-0">
+          <Tabs
+            defaultValue="info"
+            className="flex min-h-0 flex-1 flex-col gap-0"
+          >
             <TabsList className="mx-5 mb-2 self-start">
               <TabsTrigger value="info">Info</TabsTrigger>
               <TabsTrigger value="documents">Documents</TabsTrigger>
@@ -643,107 +788,176 @@ function StudentSheet({
             </TabsList>
 
             <TabsContent value="info" className="min-h-0 flex-1">
-             <SheetBody>
-              <SheetSection title="Contact">
-              <div className={SHEET_LIST}>
-                <InfoRow label="Email" value={student.email} />
-                <InfoRow label="Phone" value={student.phone} />
-                <InfoRow
-                  label="Birth date"
-                  value={student.birthDate ? formatDate(student.birthDate) : ""}
-                />
-              </div>
-              </SheetSection>
-              <SheetSection
-                title="Placement"
-                action={
-                  <Button variant="ghost" size="sm" className={PRESS} onClick={onAssign}>
-                    <BuildingsIcon weight={ICON_WEIGHT} />
-                    {placement ? "Change" : "Assign company"}
-                  </Button>
-                }
-              >
-              <div className={SHEET_LIST}>
-                <InfoRow label="Class" value={group ? `${group.name} · ${group.year}` : ""} />
-                <InfoRow
-                  label="Mentor teacher"
-                  value={group?.teacherIds.map(teacherName).join(", ") ?? ""}
-                />
-                <InfoRow label="Company" value={placement?.name ?? ""} />
-                <InfoRow
-                  label="Business mentor"
-                  value={mentor(student.companyId, student.mentorId)?.name ?? ""}
-                />
-              </div>
-              </SheetSection>
-             </SheetBody>
+              <SheetBody>
+                <SheetSection title="Contact">
+                  <div className={SHEET_LIST}>
+                    <InfoRow label="Email" value={student.email} />
+                    <InfoRow label="Phone" value={student.phone} />
+                    <InfoRow
+                      label="Birth date"
+                      value={
+                        student.birthDate ? formatDate(student.birthDate) : ""
+                      }
+                    />
+                  </div>
+                </SheetSection>
+                <SheetSection
+                  title="Placement"
+                  action={
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className={PRESS}
+                      onClick={onAssign}
+                    >
+                      <BuildingsIcon weight={ICON_WEIGHT} />
+                      {placement ? "Change" : "Assign company"}
+                    </Button>
+                  }
+                >
+                  <div className={SHEET_LIST}>
+                    <InfoRow
+                      label="Class"
+                      value={group ? `${group.name} · ${group.year}` : ""}
+                    />
+                    {group && !group.archived && teacherOptions.length > 0 ? (
+                      <div className="flex items-center justify-between gap-3 px-3 py-2">
+                        <span className="text-muted-foreground">
+                          Mentor teacher
+                        </span>
+                        <AdminDropdown
+                          label="Mentor teacher"
+                          value={assignedTeacher?.id ?? ""}
+                          items={[
+                            { value: "", label: "Unassigned" },
+                            ...teacherOptions.map((teacher) => ({
+                              value: teacher.id,
+                              label: teacher.name,
+                            })),
+                          ]}
+                          onChange={(value) => {
+                            const teacher = teacherOptions.find(
+                              (teacher) => teacher.id === value,
+                            );
+                            void assignTeacher({
+                              studentId: student.id,
+                              teacherId: teacher?.id,
+                            }).then(
+                              () =>
+                                toast.success(
+                                  teacher
+                                    ? "Mentor teacher assigned"
+                                    : "Mentor teacher cleared",
+                                ),
+                              coordinatorError,
+                            );
+                          }}
+                        />
+                      </div>
+                    ) : (
+                      <InfoRow
+                        label="Mentor teacher"
+                        value={assignedTeacher?.name ?? ""}
+                      />
+                    )}
+                    <InfoRow label="Company" value={placement?.name ?? ""} />
+                    <InfoRow
+                      label="Business mentor"
+                      value={
+                        mentor(student.companyId, student.mentorId)?.name ?? ""
+                      }
+                    />
+                  </div>
+                </SheetSection>
+              </SheetBody>
             </TabsContent>
 
             <TabsContent value="documents" className="min-h-0 flex-1">
-             <SheetBody>
-              <SheetSection
-                title="Documents"
-                action={
-                  <Button variant="ghost" size="sm" className={PRESS} onClick={() => setGenerating(true)}>
-                    <FilePlusIcon weight={ICON_WEIGHT} />
-                    Generate
-                  </Button>
-                }
-              >
-              <ul className={SHEET_LIST}>
-                {DOCUMENT_TYPES.map((d) => (
-                  <li key={d.id}>
-                    <button
-                      type="button"
-                      disabled={student.documents[d.id] === "missing"}
-                      onClick={() =>
-                        setViewing(studentDocFile(student.name, d, DOCUMENT_STATUS_LABELS[student.documents[d.id]]))
-                      }
-                      className={cn(SHEET_ROW, "w-full justify-between text-left enabled:cursor-pointer")}
+              <SheetBody>
+                <SheetSection
+                  title="Documents"
+                  action={
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className={PRESS}
+                      onClick={() => setGenerating(true)}
                     >
-                      <span className="font-medium">{d.label}</span>
-                      <DocumentStatusBadge status={student.documents[d.id]} />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              </SheetSection>
-             </SheetBody>
+                      <FilePlusIcon weight={ICON_WEIGHT} />
+                      Generate
+                    </Button>
+                  }
+                >
+                  <ul className={SHEET_LIST}>
+                    {DOCUMENT_TYPES.map((d) => (
+                      <li key={d.id}>
+                        <button
+                          type="button"
+                          disabled={student.documents[d.id] === "missing"}
+                          onClick={() =>
+                            void openCoordinatorDocument(
+                              client,
+                              student.files[d.id],
+                              DOCUMENT_STATUS_LABELS[student.documents[d.id]],
+                              setViewing,
+                            )
+                          }
+                          className={cn(
+                            SHEET_ROW,
+                            "w-full justify-between text-left enabled:cursor-pointer",
+                          )}
+                        >
+                          <span className="font-medium">{d.label}</span>
+                          <DocumentStatusBadge
+                            status={student.documents[d.id]}
+                          />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </SheetSection>
+              </SheetBody>
             </TabsContent>
 
             <TabsContent value="absences" className="min-h-0 flex-1">
-             <SheetBody>
-              <SheetStats
-                items={[
-                  ["Total", `${hours}h`],
-                  ["Excused", `${excused}h`],
-                  ["Unexcused", `${hours - excused}h`],
-                ]}
-              />
-              <SheetSection title="History" count={student.absences.length}>
-              {student.absences.length === 0 ? (
-                <p className="text-muted-foreground">No absences recorded.</p>
-              ) : (
-                <ul className={SHEET_LIST}>
-                  {student.absences.map((a) => (
-                    <li key={a.id} className={SHEET_ROW}>
-                      <span className="w-20 tabular-nums">{formatDate(a.date)}</span>
-                      <span className="flex-1 truncate text-muted-foreground">{a.reason}</span>
-                      <span className="tabular-nums">{a.hours}h</span>
-                      <span
-                        className={cn(
-                          "w-16 text-right",
-                          a.excused ? "text-emerald-600" : "text-amber-600",
-                        )}
-                      >
-                        {a.excused ? "Excused" : "Unexcused"}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              </SheetSection>
-             </SheetBody>
+              <SheetBody>
+                <SheetStats
+                  items={[
+                    ["Total", `${hours}h`],
+                    ["Excused", `${excused}h`],
+                    ["Unexcused", `${hours - excused}h`],
+                  ]}
+                />
+                <SheetSection title="History" count={student.absences.length}>
+                  {student.absences.length === 0 ? (
+                    <p className="text-muted-foreground">
+                      No absences recorded.
+                    </p>
+                  ) : (
+                    <ul className={SHEET_LIST}>
+                      {student.absences.map((a) => (
+                        <li key={a.id} className={SHEET_ROW}>
+                          <span className="w-20 tabular-nums">
+                            {formatDate(a.date)}
+                          </span>
+                          <span className="flex-1 truncate text-muted-foreground">
+                            {a.reason}
+                          </span>
+                          <span className="tabular-nums">{a.hours}h</span>
+                          <span
+                            className={cn(
+                              "w-16 text-right",
+                              a.excused ? "text-emerald-600" : "text-amber-600",
+                            )}
+                          >
+                            {a.excused ? "Excused" : "Unexcused"}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </SheetSection>
+              </SheetBody>
             </TabsContent>
           </Tabs>
 
@@ -751,7 +965,17 @@ function StudentSheet({
             <Button
               variant="ghost"
               className={PRESS}
-              onClick={() => toast.success(`Report for ${student.name} exported`)}
+              onClick={() =>
+                exportCoordinatorReport(student.name, [
+                  ["Name", "Email", "Class", "Company"],
+                  [
+                    student.name,
+                    student.email,
+                    group?.name ?? "",
+                    placement?.name ?? "",
+                  ],
+                ])
+              }
             >
               <ExportIcon weight={ICON_WEIGHT} />
               Export report

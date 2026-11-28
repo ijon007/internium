@@ -1,6 +1,5 @@
 "use client";
 
-import { ICON_WEIGHT } from "@/constants/navigation";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -18,6 +17,7 @@ import {
   FilePlusIcon,
   PaperPlaneTiltIcon,
 } from "@phosphor-icons/react";
+import { useConvex } from "convex/react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -28,24 +28,28 @@ import {
   CELL,
   PRESS,
 } from "@/components/admin/admin-table";
-import { DocumentViewer } from "@/components/documents/document-viewer";
-import { studentDocFile, type ViewerFile } from "@/lib/document-files";
 import { DOCUMENT_STATUS_STYLES } from "@/components/coordinator/document-status";
 import { GenerateDocumentDialog } from "@/components/coordinator/generate-document-dialog";
+import { DocumentViewer } from "@/components/documents/document-viewer";
 import {
-  CLASSES,
   DOCUMENT_STATUS_LABELS,
   DOCUMENT_TYPES,
   type DocumentStatus,
-  STUDENTS,
 } from "@/constants/coordinator";
+import { ICON_WEIGHT } from "@/constants/navigation";
+import { useCoordinatorWorkspace } from "@/hooks/use-coordinator-workspace";
+import { openCoordinatorDocument } from "@/lib/coordinator-files";
+import type { ViewerFile } from "@/lib/document-files";
 import { cn } from "@/lib/utils";
 
 const STATUSES = Object.keys(DOCUMENT_STATUS_LABELS) as DocumentStatus[];
-const hasMissing = (s: (typeof STUDENTS)[number]) =>
-  Object.values(s.documents).includes("missing");
+const hasMissing = (
+  s: ReturnType<typeof useCoordinatorWorkspace>["students"][number],
+) => Object.values(s.documents).includes("missing");
 
 export function CoordinatorDocuments() {
+  const { classes: CLASSES, students: STUDENTS } = useCoordinatorWorkspace();
+  const client = useConvex();
   const [classId, setClassId] = useState("all");
   const [status, setStatus] = useState<"all" | DocumentStatus>("all");
   const [onlyMissing, setOnlyMissing] = useState(false);
@@ -66,7 +70,8 @@ export function CoordinatorDocuments() {
       (status === "all" || Object.values(s.documents).includes(status)) &&
       (!onlyMissing || hasMissing(s)),
   );
-  const allChecked = visible.length > 0 && visible.every((s) => selected.includes(s.id));
+  const allChecked =
+    visible.length > 0 && visible.every((s) => selected.includes(s.id));
   const targets = selected.length
     ? STUDENTS.filter((s) => selected.includes(s.id))
     : visible.filter(hasMissing);
@@ -109,17 +114,29 @@ export function CoordinatorDocuments() {
           onChange={setStatus}
           items={[
             { value: "all", label: "Any status" },
-            ...STATUSES.map((s) => ({ value: s, label: DOCUMENT_STATUS_LABELS[s] })),
+            ...STATUSES.map((s) => ({
+              value: s,
+              label: DOCUMENT_STATUS_LABELS[s],
+            })),
           ]}
         />
-        <label className="flex cursor-pointer items-center gap-2 text-xs">
-          <Switch checked={onlyMissing} onCheckedChange={setOnlyMissing} />
+        <label
+          htmlFor="coordinator-docs-missing"
+          className="flex cursor-pointer items-center gap-2 text-xs"
+        >
+          <Switch
+            id="coordinator-docs-missing"
+            checked={onlyMissing}
+            onCheckedChange={setOnlyMissing}
+          />
           Only missing
         </label>
         <ul className="ml-auto flex items-center gap-3 text-[11px] text-muted-foreground">
           {STATUSES.map((s) => (
             <li key={s} className="flex items-center gap-1.5">
-              <span className={cn("size-2.5 rounded-sm", DOCUMENT_STATUS_STYLES[s])} />
+              <span
+                className={cn("size-2.5 rounded-sm", DOCUMENT_STATUS_STYLES[s])}
+              />
               {DOCUMENT_STATUS_LABELS[s]}
             </li>
           ))}
@@ -142,7 +159,10 @@ export function CoordinatorDocuments() {
           },
           { label: "Student" },
           { label: "Class" },
-          ...DOCUMENT_TYPES.map((d) => ({ label: d.label, className: "text-center" })),
+          ...DOCUMENT_TYPES.map((d) => ({
+            label: d.label,
+            className: "text-center",
+          })),
         ]}
         empty={
           visible.length === 0 ? (
@@ -174,8 +194,19 @@ export function CoordinatorDocuments() {
                   <button
                     type="button"
                     disabled={st === "missing"}
-                    title={st === "missing" ? `${d.label}: Missing` : `Open ${d.label}`}
-                    onClick={() => setViewing(studentDocFile(s.name, d, DOCUMENT_STATUS_LABELS[st]))}
+                    title={
+                      st === "missing"
+                        ? `${d.label}: Missing`
+                        : `Open ${d.label}`
+                    }
+                    onClick={() =>
+                      void openCoordinatorDocument(
+                        client,
+                        s.files[d.id],
+                        DOCUMENT_STATUS_LABELS[st],
+                        setViewing,
+                      )
+                    }
                     className={cn(
                       "inline-flex h-5 min-w-16 items-center justify-center rounded-md px-1.5 text-[10px] font-medium transition-[transform,filter] duration-100 ease-out enabled:cursor-pointer enabled:hover:brightness-95 enabled:active:scale-[0.96]",
                       DOCUMENT_STATUS_STYLES[st],
@@ -198,8 +229,8 @@ export function CoordinatorDocuments() {
           <AlertDialogHeader>
             <AlertDialogTitle>Send reminder?</AlertDialogTitle>
             <AlertDialogDescription>
-              {targets.length} {targets.length === 1 ? "student" : "students"} will get an
-              email listing their missing documents.
+              {targets.length} {targets.length === 1 ? "student" : "students"}{" "}
+              will get an email listing their missing documents.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -207,11 +238,7 @@ export function CoordinatorDocuments() {
             <Button
               className={PRESS}
               onClick={() => {
-                toast.success(
-                  `Reminder sent to ${targets.length} ${targets.length === 1 ? "student" : "students"}`,
-                );
-                setReminding(false);
-                setSelected([]);
+                toast.error("Document reminder email is not configured.");
               }}
             >
               <PaperPlaneTiltIcon weight={ICON_WEIGHT} />

@@ -9,6 +9,11 @@ export const role = v.union(
   v.literal("business-mentor"),
 );
 
+export const mentorTeacherId = v.union(
+  v.id("users"),
+  v.id("coordinatorTeachers"),
+);
+
 export default defineSchema({
   users: defineTable({
     clerkId: v.string(),
@@ -16,6 +21,7 @@ export default defineSchema({
     name: v.optional(v.string()),
     imageUrl: v.optional(v.string()),
     phone: v.optional(v.string()),
+    birthDate: v.optional(v.string()),
     createdAt: v.number(),
     role: v.optional(role),
     className: v.optional(v.string()),
@@ -51,6 +57,67 @@ export default defineSchema({
     storageId: v.optional(v.id("_storage")),
     bytes: v.optional(v.number()),
   }).index("by_status", ["status"]),
+
+  coordinatorTeachers: defineTable({ name: v.string() }).index("by_name", [
+    "name",
+  ]),
+  coordinatorClasses: defineTable({
+    name: v.string(),
+    year: v.string(),
+    teacherIds: v.array(mentorTeacherId),
+    archived: v.boolean(),
+    graduated: v.optional(v.boolean()),
+  }),
+  coordinatorCompanies: defineTable({
+    name: v.string(),
+    contact: v.string(),
+    email: v.string(),
+    phone: v.string(),
+    address: v.string(),
+    mentors: v.array(
+      v.object({
+        id: v.string(),
+        name: v.string(),
+        email: v.string(),
+        phone: v.string(),
+      }),
+    ),
+  }),
+  coordinatorStudents: defineTable({
+    name: v.string(),
+    email: v.string(),
+    classId: v.optional(v.id("coordinatorClasses")),
+    companyId: v.optional(v.id("coordinatorCompanies")),
+    mentorId: v.optional(v.string()),
+    mentorTeacherId: v.optional(mentorTeacherId),
+  })
+    .index("by_email", ["email"])
+    .index("by_class", ["classId"])
+    .index("by_company", ["companyId"]),
+  coordinatorDocuments: defineTable({
+    studentEmail: v.string(),
+    type: v.union(
+      v.literal("agreement"),
+      v.literal("plan"),
+      v.literal("diary"),
+      v.literal("evaluation"),
+      v.literal("certificate"),
+    ),
+    status: v.union(
+      v.literal("uploaded"),
+      v.literal("approved"),
+      v.literal("returned"),
+    ),
+    storageId: v.id("_storage"),
+    name: v.string(),
+  }).index("by_student_email", ["studentEmail"]),
+  coordinatorAbsences: defineTable({
+    studentEmail: v.string(),
+    date: v.string(),
+    hours: v.number(),
+    excused: v.boolean(),
+    reason: v.string(),
+  }),
   invitations: defineTable({
     email: v.string(),
     role,
