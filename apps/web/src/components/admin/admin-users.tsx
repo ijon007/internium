@@ -76,7 +76,6 @@ import {
   PRESS,
 } from "@/components/admin/admin-table";
 import { SheetBody, SheetSection } from "@/components/sheet-section";
-import { ADMIN_CLASSES } from "@/constants/admin-users";
 import { ICON_WEIGHT } from "@/constants/navigation";
 import { ROLE_LABELS, ROLE_PICKER_ORDER, type Role } from "@/constants/roles";
 import { useRetained } from "@/hooks/use-retained";
@@ -139,7 +138,6 @@ const STATUS_FILTER_ITEMS: {
   { value: "requested", label: "Requested", dot: STATUS_DOT.requested },
   { value: "invited", label: "Invited", dot: STATUS_DOT.invited },
 ];
-const CLASS_ITEMS = ADMIN_CLASSES.map((item) => ({ value: item, label: item }));
 const ROLE_ITEMS = ROLE_PICKER_ORDER.map((role) => ({
   value: role,
   label: ROLE_LABELS[role],
@@ -151,14 +149,16 @@ type Draft = {
   role: Role;
   className: string;
   company: string;
+  birthDate: string;
 };
 
 const EMPTY_DRAFT: Draft = {
   name: "",
   email: "",
   role: "student",
-  className: ADMIN_CLASSES[0],
+  className: "",
   company: "",
+  birthDate: "",
 };
 
 export function AdminUsers() {
@@ -235,6 +235,7 @@ export function AdminUsers() {
   async function save(draft: Draft, invite: boolean) {
     const profile = {
       ...draft,
+      birthDate: editing === "new" ? undefined : draft.birthDate,
       className: draft.role === "student" ? draft.className : undefined,
       company: draft.role === "business-mentor" ? draft.company : undefined,
     };
@@ -657,10 +658,39 @@ function UserSheet({
   onSave: (draft: Draft, invite: boolean) => Promise<void>;
 }) {
   const isNew = user === "new";
+  const { isSignedIn } = useAuth();
+  const { isAuthenticated } = useConvexAuth();
+  const classes =
+    useQuery(
+      api.users.classOptions,
+      open && isSignedIn && isAuthenticated ? {} : "skip",
+    ) ?? [];
+  const currentClass = user && user !== "new" ? user.className : undefined;
+  const classItems = [
+    { value: "", label: "Unassigned" },
+    ...Array.from(
+      new Set(currentClass ? [...classes, currentClass] : classes),
+    ).map((value) => ({ value, label: value })),
+  ];
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [invite, setInvite] = useState(false);
   const [tab, setTab] = useState("one");
   const [saving, setSaving] = useState(false);
+  const [today, setToday] = useState<Date>();
+  useEffect(() => {
+    if (open) setToday(new Date());
+  }, [open]);
+  const [birthYear, birthMonth, birthDay] = draft.birthDate
+    .split("-")
+    .map(Number);
+  const beforeBirthday =
+    today &&
+    (today.getMonth() + 1 < birthMonth ||
+      (today.getMonth() + 1 === birthMonth && today.getDate() < birthDay));
+  const age =
+    today && draft.birthDate
+      ? today.getFullYear() - birthYear - Number(beforeBirthday)
+      : undefined;
 
   useEffect(() => {
     if (!open) return;
@@ -670,8 +700,9 @@ function UserSheet({
             name: user.name,
             email: user.email,
             role: user.role,
-            className: user.className ?? ADMIN_CLASSES[0],
+            className: user.className ?? "",
             company: user.company ?? "",
+            birthDate: user.birthDate ?? "",
           }
         : EMPTY_DRAFT,
     );
@@ -735,6 +766,23 @@ function UserSheet({
                 autoComplete="off"
               />
             </Field>
+            {!isNew && (
+              <Field>
+                <FieldLabel htmlFor="user-birth-date">Date of birth</FieldLabel>
+                <Input
+                  id="user-birth-date"
+                  type="date"
+                  min="1900-01-01"
+                  value={draft.birthDate}
+                  onChange={(event) => set("birthDate", event.target.value)}
+                />
+                {age !== undefined && age >= 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    {age} years old
+                  </p>
+                )}
+              </Field>
+            )}
           </FieldGroup>
         </SheetSection>
         <SheetSection title="Access">
@@ -754,7 +802,7 @@ function UserSheet({
                 <FieldLabel>Class</FieldLabel>
                 <AdminDropdown
                   label="Class"
-                  items={CLASS_ITEMS}
+                  items={classItems}
                   value={draft.className}
                   onChange={(value) => set("className", value)}
                   className="w-full"

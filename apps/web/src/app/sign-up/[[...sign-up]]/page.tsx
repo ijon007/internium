@@ -1,6 +1,6 @@
-import { SignUp } from "@clerk/nextjs";
 import type { Metadata } from "next";
 import { AuthPage } from "@/components/auth/auth-page";
+import { SignupWithProfile } from "@/components/auth/signup-with-profile";
 
 export const metadata: Metadata = {
   title: "Sign Up",
@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default function SignUpPage() {
   return (
     <AuthPage>
-      <SignUp />
+      <SignupWithProfile />
     </AuthPage>
   );
 }

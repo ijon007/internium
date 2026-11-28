@@ -64,15 +64,41 @@ export const snapshot = internalQuery({
   handler: async (ctx, { id }) => {
     const backup = await ctx.db.get(id);
     if (backup?.status !== "running") return null;
-    const [users, invitations, adminActivity] = await Promise.all([
+    const [
+      users,
+      invitations,
+      adminActivity,
+      coordinatorClasses,
+      coordinatorCompanies,
+      coordinatorStudents,
+      coordinatorDocuments,
+      coordinatorTeachers,
+      coordinatorAbsences,
+    ] = await Promise.all([
       ctx.db.query("users").collect(),
       ctx.db.query("invitations").collect(),
       ctx.db.query("adminActivity").collect(),
+      ctx.db.query("coordinatorClasses").collect(),
+      ctx.db.query("coordinatorCompanies").collect(),
+      ctx.db.query("coordinatorStudents").collect(),
+      ctx.db.query("coordinatorDocuments").collect(),
+      ctx.db.query("coordinatorTeachers").collect(),
+      ctx.db.query("coordinatorAbsences").collect(),
     ]);
     return {
       formatVersion: 1,
       createdAt: new Date().toISOString(),
-      tables: { users, invitations, adminActivity },
+      tables: {
+        users,
+        invitations,
+        adminActivity,
+        coordinatorClasses,
+        coordinatorCompanies,
+        coordinatorStudents,
+        coordinatorDocuments,
+        coordinatorTeachers,
+        coordinatorAbsences,
+      },
     };
   },
 });

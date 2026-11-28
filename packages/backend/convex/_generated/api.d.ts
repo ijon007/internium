@@ -9,6 +9,7 @@
  */
 
 import type * as backups from "../backups.js";
+import type * as coordinator from "../coordinator.js";
 import type * as users from "../users.js";
 
 import type {
@@ -19,6 +20,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   backups: typeof backups;
+  coordinator: typeof coordinator;
   users: typeof users;
 }>;
 
