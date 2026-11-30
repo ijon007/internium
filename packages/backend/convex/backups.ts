@@ -79,6 +79,7 @@ export const snapshot = internalQuery({
       coordinatorDocuments,
       coordinatorTeachers,
       coordinatorAbsences,
+      mentorAttendance,
     ] = await Promise.all([
       ctx.db.query("users").collect(),
       ctx.db.query("invitations").collect(),
@@ -89,6 +90,7 @@ export const snapshot = internalQuery({
       ctx.db.query("coordinatorDocuments").collect(),
       ctx.db.query("coordinatorTeachers").collect(),
       ctx.db.query("coordinatorAbsences").collect(),
+      ctx.db.query("mentorAttendance").collect(),
     ]);
     return {
       formatVersion: 1,
@@ -103,6 +105,7 @@ export const snapshot = internalQuery({
         coordinatorDocuments,
         coordinatorTeachers,
         coordinatorAbsences,
+        mentorAttendance,
       },
     };
   },

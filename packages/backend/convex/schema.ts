@@ -117,7 +117,15 @@ export default defineSchema({
     hours: v.number(),
     excused: v.boolean(),
     reason: v.string(),
-  }),
+  }).index("by_student_email", ["studentEmail"]),
+  mentorAttendance: defineTable({
+    studentEmail: v.string(),
+    week: v.string(),
+    status: v.union(v.literal("present"), v.literal("absent")),
+    reason: v.optional(v.string()),
+    recordedBy: v.id("users"),
+    absenceId: v.optional(v.id("coordinatorAbsences")),
+  }).index("by_student_week", ["studentEmail", "week"]),
   invitations: defineTable({
     email: v.string(),
     role,
