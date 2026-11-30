@@ -104,13 +104,30 @@ export default defineSchema({
       v.literal("certificate"),
     ),
     status: v.union(
+      v.literal("generated"),
       v.literal("uploaded"),
       v.literal("approved"),
       v.literal("returned"),
     ),
-    storageId: v.id("_storage"),
+    storageId: v.optional(v.id("_storage")),
     name: v.string(),
-  }).index("by_student_email", ["studentEmail"]),
+    comment: v.optional(v.string()),
+    deadline: v.optional(v.string()),
+    period: v.optional(v.string()),
+    values: v.optional(v.record(v.string(), v.union(v.string(), v.boolean()))),
+    versions: v.optional(
+      v.array(
+        v.object({
+          storageId: v.id("_storage"),
+          name: v.string(),
+          createdAt: v.number(),
+          bytes: v.optional(v.number()),
+        }),
+      ),
+    ),
+  })
+    .index("by_student_email", ["studentEmail"])
+    .index("by_student_type", ["studentEmail", "type"]),
   coordinatorAbsences: defineTable({
     studentEmail: v.string(),
     date: v.string(),
