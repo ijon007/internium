@@ -122,7 +122,7 @@ export const workspace = query({
           certificate: "missing",
         } as Record<
           Doc<"coordinatorDocuments">["type"],
-          Doc<"coordinatorDocuments">["status"] | "missing"
+          "missing" | "uploaded" | "approved" | "returned"
         >;
         const files: Partial<
           Record<Doc<"coordinatorDocuments">["type"], string>
