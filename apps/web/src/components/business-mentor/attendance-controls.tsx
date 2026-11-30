@@ -1,6 +1,6 @@
 "use client";
 
-import { ICON_WEIGHT } from "@/constants/navigation";
+import { api } from "@internium/backend/convex/_generated/api";
 import { Button } from "@internium/ui/components/button";
 import {
   Dialog,
@@ -13,6 +13,8 @@ import {
 import { Field, FieldLabel } from "@internium/ui/components/field";
 import { Textarea } from "@internium/ui/components/textarea";
 import { CheckIcon, UserMinusIcon, XIcon } from "@phosphor-icons/react";
+import { useMutation } from "convex/react";
+import { ConvexError } from "convex/values";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { PRESS } from "@/components/admin/admin-table";
@@ -22,37 +24,79 @@ import {
   type AttendanceEntry,
   weekEnd,
 } from "@/constants/business-mentor";
+import { ICON_WEIGHT } from "@/constants/navigation";
 import { useRetained } from "@/hooks/use-retained";
-import { setAttendance } from "@/lib/attendance-store";
 import { dateFormat } from "@/lib/date-format";
 import { cn } from "@/lib/utils";
 
-const DAY_MONTH = dateFormat({ day: "numeric", month: "short", timeZone: "UTC" });
-const DAY_MONTH_YEAR = dateFormat({ day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const DAY_MONTH = dateFormat({
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+const DAY_MONTH_YEAR = dateFormat({
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
 
 /** "26 Oct – 30 Oct 2026" for the Monday–Friday of a week. */
 export function weekLabel(week: string) {
   return `${DAY_MONTH.format(new Date(`${week}T00:00:00Z`))} – ${DAY_MONTH_YEAR.format(new Date(`${weekEnd(week)}T00:00:00Z`))}`;
 }
 
-type Target = { studentId: string; name: string; week: string; reason?: string };
+export function mentorError(error: unknown) {
+  toast.error(
+    error instanceof ConvexError && typeof error.data === "string"
+      ? error.data
+      : "Could not save attendance.",
+  );
+}
+
+type Target = {
+  studentId: string;
+  name: string;
+  week: string;
+  reason?: string;
+};
 
 /**
- * Present marks instantly; Absent asks for a reason first, then (mock) notifies the teacher.
- * Shared by the dashboard and the attendance page so both write the same session store.
+ * Present marks instantly; Absent asks for a reason first, then notifies the teacher via Convex.
  */
 export function useMarkAttendance() {
+  const save = useMutation(api.businessMentor.setAttendance);
   const [target, setTarget] = useState<Target | null>(null);
 
-  function markPresent(studentId: string, name: string, week: string, previous: AttendanceEntry) {
-    setAttendance([{ studentId, week, entry: { status: "present" } }]);
-    toast.success("Marked present", {
-      description: `${name} · ${weekLabel(week)}`,
-      action: {
-        label: "Undo",
-        onClick: () => setAttendance([{ studentId, week, entry: previous }]),
-      },
-    });
+  async function markPresent(
+    studentId: string,
+    name: string,
+    week: string,
+    previous: AttendanceEntry,
+  ) {
+    try {
+      await save({ changes: [{ studentId, week, status: "present" }] });
+      toast.success("Marked present", {
+        description: `${name} · ${weekLabel(week)}`,
+        action: {
+          label: "Undo",
+          onClick: () => {
+            void save({
+              changes: [
+                {
+                  studentId,
+                  week,
+                  status: previous.status,
+                  reason: previous.reason,
+                },
+              ],
+            }).catch(mentorError);
+          },
+        },
+      });
+    } catch (error) {
+      mentorError(error);
+    }
   }
 
   const dialog = (
@@ -61,9 +105,23 @@ export function useMarkAttendance() {
       onClose={() => setTarget(null)}
       onConfirm={(reason) => {
         if (!target) return;
-        setAttendance([{ studentId: target.studentId, week: target.week, entry: { status: "absent", reason } }]);
-        toast.success("Teacher notified", { description: `${target.name} absent · ${reason}` });
-        setTarget(null);
+        void save({
+          changes: [
+            {
+              studentId: target.studentId,
+              week: target.week,
+              status: "absent",
+              reason,
+            },
+          ],
+        })
+          .then(() => {
+            toast.success("Teacher notified", {
+              description: `${target.name} absent · ${reason}`,
+            });
+            setTarget(null);
+          })
+          .catch(mentorError);
       }}
     />
   );
@@ -95,7 +153,9 @@ function AbsentDialog({
         <DialogHeader>
           <DialogTitle>Mark absent</DialogTitle>
           <DialogDescription>
-            {shown ? `${shown.name} · ${weekLabel(shown.week)}. The teacher is notified.` : null}
+            {shown
+              ? `${shown.name} · ${weekLabel(shown.week)}. The teacher is notified.`
+              : null}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -116,7 +176,8 @@ function AbsentDialog({
                   className={cn(
                     "h-6 rounded-full px-2.5 text-[11px] font-medium ring-1 ring-border duration-150",
                     "transition-[background-color,color,transform] ease-out active:scale-[0.97] [@media(hover:hover)]:hover:bg-muted",
-                    reason === r && "bg-foreground text-background ring-foreground [@media(hover:hover)]:hover:bg-foreground",
+                    reason === r &&
+                      "bg-foreground text-background ring-foreground [@media(hover:hover)]:hover:bg-foreground",
                   )}
                 >
                   {r}
@@ -132,10 +193,20 @@ function AbsentDialog({
             />
           </Field>
           <DialogFooter>
-            <Button type="button" variant="ghost" className={PRESS} onClick={onClose}>
+            <Button
+              type="button"
+              variant="ghost"
+              className={PRESS}
+              onClick={onClose}
+            >
               Cancel
             </Button>
-            <Button type="submit" variant="destructive" className={PRESS} disabled={!valid}>
+            <Button
+              type="submit"
+              variant="destructive"
+              className={PRESS}
+              disabled={!valid}
+            >
               <UserMinusIcon weight={ICON_WEIGHT} />
               Mark absent
             </Button>

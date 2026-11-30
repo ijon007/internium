@@ -1,43 +1,74 @@
 "use client";
 
-import { ICON_WEIGHT } from "@/constants/navigation";
+import { api } from "@internium/backend/convex/_generated/api";
 import { Button } from "@internium/ui/components/button";
-import { CaretLeftIcon, CaretRightIcon, CheckCircleIcon, LockSimpleIcon, StudentIcon } from "@phosphor-icons/react";
+import {
+  CaretLeftIcon,
+  CaretRightIcon,
+  CheckCircleIcon,
+  LockSimpleIcon,
+  StudentIcon,
+} from "@phosphor-icons/react";
+import { useMutation } from "convex/react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { AdminPage, AdminTable, CELL, PRESS } from "@/components/admin/admin-table";
-import { AttendanceButtons, useMarkAttendance, weekLabel } from "@/components/business-mentor/attendance-controls";
+import {
+  AdminPage,
+  AdminTable,
+  CELL,
+  PRESS,
+} from "@/components/admin/admin-table";
+import {
+  AttendanceButtons,
+  mentorError,
+  useMarkAttendance,
+  weekLabel,
+} from "@/components/business-mentor/attendance-controls";
 import { StatusBadge } from "@/components/status-badge";
 import {
   ATTENDANCE_EDIT_WEEKS,
-  CURRENT_WEEK,
-  MENTOR_STUDENTS,
-  WEEKS,
   entryFor,
   isEditableWeek,
 } from "@/constants/business-mentor";
-import { classOf } from "@/constants/teacher";
-import { setAttendance, useAttendance } from "@/lib/attendance-store";
+import { ICON_WEIGHT } from "@/constants/navigation";
+import { useMentorWorkspace } from "@/hooks/use-mentor-workspace";
 import { cn } from "@/lib/utils";
 
 export function NoStudents() {
   return (
     <div className="flex flex-col items-center gap-1.5 px-3 py-10 text-center text-xs">
-      <StudentIcon weight={ICON_WEIGHT} className="size-5 text-muted-foreground" />
-      <span className="font-medium">No students assigned to your company yet.</span>
-      <span className="text-muted-foreground">They show up here once the school places them with you.</span>
+      <StudentIcon
+        weight={ICON_WEIGHT}
+        className="size-5 text-muted-foreground"
+      />
+      <span className="font-medium">
+        No students assigned to your company yet.
+      </span>
+      <span className="text-muted-foreground">
+        They show up here once the school places them with you.
+      </span>
     </div>
   );
 }
 
 export function MentorAttendance() {
-  const book = useAttendance();
-  const [index, setIndex] = useState(WEEKS.length - 1);
-  const week = WEEKS[index] ?? CURRENT_WEEK;
-  const editable = isEditableWeek(week);
+  const data = useMentorWorkspace();
+  const save = useMutation(api.businessMentor.setAttendance);
+  const [index, setIndex] = useState<number | null>(null);
+  const weeks = data?.weeks ?? [];
+  const currentWeek = data?.currentWeek ?? "";
+  const students = data?.students ?? [];
+  const weekIndex = index ?? Math.max(0, weeks.length - 1);
+  const week = weeks[weekIndex] ?? currentWeek;
+  const editable = Boolean(
+    week && currentWeek && isEditableWeek(week, currentWeek),
+  );
   const { markPresent, askAbsent, dialog } = useMarkAttendance();
 
-  const rows = MENTOR_STUDENTS.map((s) => ({ student: s, entry: entryFor(book, s.id, week) }));
+  const rows = students.map((s) => ({
+    student: s,
+    entry: entryFor(s.attendance, week),
+  }));
   const pending = rows.filter((r) => r.entry.status === "pending");
   const counts = {
     present: rows.filter((r) => r.entry.status === "present").length,
@@ -46,14 +77,31 @@ export function MentorAttendance() {
 
   function confirmAll() {
     const ids = pending.map((r) => r.student.id);
-    setAttendance(ids.map((studentId) => ({ studentId, week, entry: { status: "present" } })));
-    toast.success(`${ids.length} marked present`, {
-      description: weekLabel(week),
-      action: {
-        label: "Undo",
-        onClick: () => setAttendance(ids.map((studentId) => ({ studentId, week, entry: { status: "pending" } }))),
-      },
-    });
+    void save({
+      changes: ids.map((studentId) => ({
+        studentId,
+        week,
+        status: "present" as const,
+      })),
+    })
+      .then(() => {
+        toast.success(`${ids.length} marked present`, {
+          description: weekLabel(week),
+          action: {
+            label: "Undo",
+            onClick: () => {
+              void save({
+                changes: ids.map((studentId) => ({
+                  studentId,
+                  week,
+                  status: "pending" as const,
+                })),
+              }).catch(mentorError);
+            },
+          },
+        });
+      })
+      .catch(mentorError);
   }
 
   return (
@@ -61,7 +109,11 @@ export function MentorAttendance() {
       title="Attendance"
       description="Confirm each student once a week. Absences notify their teacher."
       actions={
-        <Button className={PRESS} disabled={!editable || pending.length === 0} onClick={confirmAll}>
+        <Button
+          className={PRESS}
+          disabled={!editable || pending.length === 0}
+          onClick={confirmAll}
+        >
           <CheckCircleIcon weight={ICON_WEIGHT} />
           Confirm all present
         </Button>
@@ -74,36 +126,45 @@ export function MentorAttendance() {
             size="icon-sm"
             aria-label="Previous week"
             className={PRESS}
-            disabled={index === 0}
-            onClick={() => setIndex((i) => Math.max(0, i - 1))}
+            disabled={weekIndex === 0 || weeks.length === 0}
+            onClick={() => setIndex(Math.max(0, weekIndex - 1))}
           >
             <CaretLeftIcon weight={ICON_WEIGHT} />
           </Button>
-          <span className="min-w-40 px-1 text-center text-xs font-medium tabular-nums">{weekLabel(week)}</span>
+          <span className="min-w-40 px-1 text-center text-xs font-medium tabular-nums">
+            {week ? weekLabel(week) : "—"}
+          </span>
           <Button
             variant="ghost"
             size="icon-sm"
             aria-label="Next week"
             className={PRESS}
-            disabled={index === WEEKS.length - 1}
-            onClick={() => setIndex((i) => Math.min(WEEKS.length - 1, i + 1))}
+            disabled={weekIndex >= weeks.length - 1}
+            onClick={() => setIndex(Math.min(weeks.length - 1, weekIndex + 1))}
           >
             <CaretRightIcon weight={ICON_WEIGHT} />
           </Button>
         </div>
-        {week !== CURRENT_WEEK ? (
-          <Button variant="ghost" size="sm" className={PRESS} onClick={() => setIndex(WEEKS.length - 1)}>
+        {week && currentWeek && week !== currentWeek ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            className={PRESS}
+            onClick={() => setIndex(null)}
+          >
             This week
           </Button>
         ) : null}
-        {!editable ? (
+        {week && currentWeek && !editable ? (
           <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
             <LockSimpleIcon weight={ICON_WEIGHT} className="size-3" />
-            Read-only. Only the last {ATTENDANCE_EDIT_WEEKS} weeks can be changed.
+            Read-only. Only the last {ATTENDANCE_EDIT_WEEKS} weeks can be
+            changed.
           </span>
         ) : null}
         <span className="ml-auto text-xs text-muted-foreground tabular-nums">
-          {counts.present} present · {counts.absent} absent · {pending.length} pending
+          {counts.present} present · {counts.absent} absent · {pending.length}{" "}
+          pending
         </span>
       </div>
 
@@ -115,22 +176,31 @@ export function MentorAttendance() {
           { label: "Reason" },
           { label: "", className: "w-44" },
         ]}
-        empty={MENTOR_STUDENTS.length === 0 ? <NoStudents /> : undefined}
+        empty={students.length === 0 ? <NoStudents /> : undefined}
       >
         {rows.map(({ student: s, entry }) => (
           <tr key={s.id} className="transition-colors hover:bg-muted/40">
             <td className={cn(CELL, "font-medium")}>{s.name}</td>
-            <td className={CELL}>{classOf(s.classId)?.name ?? "—"}</td>
+            <td className={CELL}>{s.className || "—"}</td>
             <td className={CELL}>
               <StatusBadge status={entry.status} />
             </td>
-            <td className={cn(CELL, "max-w-64 truncate text-muted-foreground")}>{entry.reason ?? "—"}</td>
+            <td className={cn(CELL, "max-w-64 truncate text-muted-foreground")}>
+              {entry.reason ?? "—"}
+            </td>
             <td className={cn(CELL, "py-1")}>
               {editable ? (
                 <AttendanceButtons
                   entry={entry}
-                  onPresent={() => markPresent(s.id, s.name, week, entry)}
-                  onAbsent={() => askAbsent({ studentId: s.id, name: s.name, week, reason: entry.reason })}
+                  onPresent={() => void markPresent(s.id, s.name, week, entry)}
+                  onAbsent={() =>
+                    askAbsent({
+                      studentId: s.id,
+                      name: s.name,
+                      week,
+                      reason: entry.reason,
+                    })
+                  }
                 />
               ) : null}
             </td>
