@@ -19,6 +19,7 @@ import {
   UserMinusIcon,
 } from "@phosphor-icons/react";
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { AdminPage, SURFACE, formatDate } from "@/components/admin/admin-table";
 import { StatusBadge, statusVars } from "@/components/status-badge";
 import type { StudentDocStatus } from "@/constants/student";
@@ -39,13 +40,18 @@ type AttentionItem = {
 
 export function StudentDashboard() {
   const { documents, absences } = useStudentWorkspace();
-  const thisYear = new Date().getFullYear().toString();
+  const [thisYear, setThisYear] = useState<string>();
+  useEffect(() => {
+    setThisYear(new Date().getFullYear().toString());
+  }, []);
   const approved = documents.filter((d) => d.status === "approved").length;
   const returned = documents.filter((d) => d.status === "returned");
   const nextDeadline = documents
     .filter((d) => d.deadline && d.status !== "approved")
     .toSorted((a, b) => (a.deadline ?? "").localeCompare(b.deadline ?? ""))[0];
-  const absencesThisYear = absences.filter((a) => a.date.startsWith(thisYear));
+  const absencesThisYear = thisYear
+    ? absences.filter((a) => a.date.startsWith(thisYear))
+    : [];
 
   const attention: AttentionItem[] = [
     ...documents.flatMap((d) =>

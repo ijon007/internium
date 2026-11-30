@@ -32,7 +32,9 @@ export function canSwitchDashboardRoles(email: string | undefined) {
   );
 }
 
-export function isActiveAdmin(user: Doc<"users"> | null) {
+export function isActiveAdmin(
+  user: Doc<"users"> | null,
+): user is Doc<"users"> {
   return Boolean(
     user &&
       user.status !== "inactive" &&
