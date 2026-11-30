@@ -8,18 +8,13 @@ import {
   query,
 } from "./_generated/server";
 import { mentorTeacherId } from "./schema";
-import { getAccount } from "./users";
+import { canSwitchDashboardRoles, getAccount } from "./users";
 
 async function canCoordinate(ctx: QueryCtx | MutationCtx) {
   const { user } = await getAccount(ctx);
   if (!user || user.status === "inactive") return false;
-  const previewEmail =
-    process.env.INTERNIUM_COORDINATOR_PREVIEW_EMAIL?.trim().toLowerCase();
   return (
-    user.role === "coordinator" ||
-    (user.role === "admin" &&
-      Boolean(previewEmail) &&
-      user.email.trim().toLowerCase() === previewEmail)
+    user.role === "coordinator" || canSwitchDashboardRoles(user.email)
   );
 }
 

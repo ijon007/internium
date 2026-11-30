@@ -20,10 +20,29 @@ export async function getAccount(ctx: QueryCtx | MutationCtx) {
   return { identity, user };
 }
 
+/** ponytail: two-dev allowlist so we can open any role UI without swapping accounts. Drop when impersonation exists. */
+const DEV_ROLE_SWITCH_EMAILS = new Set([
+  "zuriqienea@gmail.com",
+  "kushta.joni@gmail.com",
+]);
+
+export function canSwitchDashboardRoles(email: string | undefined) {
+  return Boolean(
+    email && DEV_ROLE_SWITCH_EMAILS.has(email.trim().toLowerCase()),
+  );
+}
+
+export function isActiveAdmin(user: Doc<"users"> | null) {
+  return Boolean(
+    user &&
+      user.status !== "inactive" &&
+      (user.role === "admin" || canSwitchDashboardRoles(user.email)),
+  );
+}
+
 export async function requireAdmin(ctx: QueryCtx | MutationCtx) {
   const { user } = await getAccount(ctx);
-  if (user?.role !== "admin" || user.status === "inactive")
-    throw new Error("Administrator access required");
+  if (!isActiveAdmin(user)) throw new Error("Administrator access required");
   return user;
 }
 
@@ -105,7 +124,7 @@ export const accessQueue = query({
   args: {},
   handler: async (ctx) => {
     const { user } = await getAccount(ctx);
-    if (user?.role !== "admin" || user.status === "inactive") return null;
+    if (!isActiveAdmin(user)) return null;
     const users = await ctx.db
       .query("users")
       .withIndex("by_role", (q) => q.eq("role", undefined))
@@ -176,7 +195,7 @@ export const classOptions = query({
   args: {},
   handler: async (ctx) => {
     const { user } = await getAccount(ctx);
-    if (user?.role !== "admin" || user.status === "inactive") return [];
+    if (!isActiveAdmin(user)) return [];
     const classes = await ctx.db.query("coordinatorClasses").collect();
     return classes.filter((item) => !item.archived).map((item) => item.name);
   },
@@ -186,7 +205,7 @@ export const directory = query({
   args: {},
   handler: async (ctx) => {
     const { user } = await getAccount(ctx);
-    if (user?.role !== "admin" || user.status === "inactive") return null;
+    if (!isActiveAdmin(user)) return null;
     const [accounts, roster, classes] = await Promise.all([
       ctx.db.query("users").order("desc").collect(),
       ctx.db.query("coordinatorStudents").collect(),
@@ -397,7 +416,7 @@ export const recentActivity = query({
   args: {},
   handler: async (ctx) => {
     const { user } = await getAccount(ctx);
-    if (user?.role !== "admin" || user.status === "inactive") return [];
+    if (!isActiveAdmin(user)) return [];
     const rows = await ctx.db.query("adminActivity").order("desc").take(8);
     return rows.map(activityRow);
   },
@@ -407,7 +426,7 @@ export const activityLog = query({
   args: { paginationOpts: paginationOptsValidator },
   handler: async (ctx, { paginationOpts }) => {
     const { user } = await getAccount(ctx);
-    if (user?.role !== "admin" || user.status === "inactive") {
+    if (!isActiveAdmin(user)) {
       return { page: [], isDone: true, continueCursor: "" };
     }
     const result = await ctx.db

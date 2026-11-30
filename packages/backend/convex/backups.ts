@@ -7,7 +7,12 @@ import {
   mutation,
   query,
 } from "./_generated/server";
-import { getAccount, recordActivity, requireAdmin } from "./users";
+import {
+  getAccount,
+  isActiveAdmin,
+  recordActivity,
+  requireAdmin,
+} from "./users";
 
 const MAX_RUN_MS = 5 * 60 * 1000;
 
@@ -15,7 +20,7 @@ export const history = query({
   args: {},
   handler: async (ctx) => {
     const { user } = await getAccount(ctx);
-    if (user?.role !== "admin" || user.status === "inactive") return [];
+    if (!isActiveAdmin(user)) return [];
     const backups = await ctx.db.query("backups").order("desc").take(50);
     return backups.map(({ _id, _creationTime, status, bytes }) => ({
       id: _id,
@@ -50,7 +55,7 @@ export const download = query({
   args: { id: v.id("backups") },
   handler: async (ctx, { id }) => {
     const { user } = await getAccount(ctx);
-    if (user?.role !== "admin" || user.status === "inactive") return null;
+    if (!isActiveAdmin(user)) return null;
     const backup = await ctx.db.get(id);
     if (backup?.status !== "complete" || !backup.storageId) return null;
     const url = await ctx.storage.getUrl(backup.storageId);
