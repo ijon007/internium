@@ -1,6 +1,5 @@
 "use client";
 
-import { ICON_WEIGHT } from "@/constants/navigation";
 import { Button } from "@internium/ui/components/button";
 import {
   DropdownMenu,
@@ -10,27 +9,38 @@ import {
   DropdownMenuTrigger,
 } from "@internium/ui/components/dropdown-menu";
 import { Progress } from "@internium/ui/components/progress";
-import { ChalkboardTeacherIcon, ChatCircleIcon, DotsThreeIcon, UserIcon } from "@phosphor-icons/react";
+import {
+  ChalkboardTeacherIcon,
+  ChatCircleIcon,
+  DotsThreeIcon,
+  UserIcon,
+} from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { AdminPage, AdminTable, CELL } from "@/components/admin/admin-table";
 import { NoStudents } from "@/components/business-mentor/mentor-attendance";
 import { MentorStudentSheet } from "@/components/business-mentor/mentor-student-sheet";
 import { useMentorMessage } from "@/components/business-mentor/use-mentor-message";
 import { DocumentViewer } from "@/components/documents/document-viewer";
-import { MENTOR_STUDENTS, SCHOOL_TEACHER, attendanceSummary } from "@/constants/business-mentor";
-import { TEACHER_DOC_TYPES, type TeacherStudent, classOf, docsApproved } from "@/constants/teacher";
+import { attendanceSummary } from "@/constants/business-mentor";
+import { DOCUMENT_TYPES } from "@/constants/coordinator";
+import { ICON_WEIGHT } from "@/constants/navigation";
+import {
+  type MentorStudent,
+  useMentorWorkspace,
+} from "@/hooks/use-mentor-workspace";
 import { useRetained } from "@/hooks/use-retained";
-import { useAttendance } from "@/lib/attendance-store";
 import type { ViewerFile } from "@/lib/document-files";
 import { cn } from "@/lib/utils";
 
 export function MentorStudents() {
-  const book = useAttendance();
+  const data = useMentorWorkspace();
+  const students = data?.students ?? [];
+  const weeks = data?.weeks ?? [];
   const [openId, setOpenId] = useState<string | null>(null);
   const [tab, setTab] = useState("info");
   const [viewing, setViewing] = useState<ViewerFile | null>(null);
   const message = useMentorMessage();
-  const openStudent = MENTOR_STUDENTS.find((s) => s.id === openId) ?? null;
+  const openStudent = students.find((s) => s.id === openId) ?? null;
   const shown = useRetained(openStudent);
 
   useEffect(() => {
@@ -42,13 +52,16 @@ export function MentorStudents() {
     }
   }, []);
 
-  function open(s: TeacherStudent, nextTab = "info") {
+  function open(s: MentorStudent, nextTab = "info") {
     setTab(nextTab);
     setOpenId(s.id);
   }
 
   return (
-    <AdminPage title="My Students" description="Interns placed at your company this school year.">
+    <AdminPage
+      title="My Students"
+      description="Interns placed at your company this school year."
+    >
       <AdminTable
         head={[
           { label: "Name" },
@@ -58,32 +71,51 @@ export function MentorStudents() {
           { label: "Attendance" },
           { label: "", className: "w-8" },
         ]}
-        empty={MENTOR_STUDENTS.length === 0 ? <NoStudents /> : undefined}
+        empty={students.length === 0 ? <NoStudents /> : undefined}
       >
-        {MENTOR_STUDENTS.map((s) => {
-          const done = docsApproved(s);
-          const { present, total } = attendanceSummary(book, s.id);
+        {students.map((s) => {
+          const done = DOCUMENT_TYPES.filter(
+            (t) => s.documents[t.id] === "approved",
+          ).length;
+          const { present, total } = attendanceSummary(weeks, s.attendance);
+          const teacherName = s.teacher?.name;
           return (
-            <tr key={s.id} onClick={() => open(s)} className="cursor-pointer transition-colors hover:bg-muted/40">
+            <tr
+              key={s.id}
+              onClick={() => open(s)}
+              className="cursor-pointer transition-colors hover:bg-muted/40"
+            >
               <td className={cn(CELL, "font-medium")}>{s.name}</td>
-              <td className={CELL}>{classOf(s.classId)?.name ?? "—"}</td>
-              <td className={CELL}>{SCHOOL_TEACHER.name}</td>
+              <td className={CELL}>{s.className || "—"}</td>
+              <td className={CELL}>{teacherName ?? "—"}</td>
               <td className={CELL}>
                 <div className="flex items-center gap-2">
                   <span className="w-6 text-muted-foreground tabular-nums">
-                    {done}/{TEACHER_DOC_TYPES.length}
+                    {done}/{DOCUMENT_TYPES.length}
                   </span>
-                  <Progress value={(done / TEACHER_DOC_TYPES.length) * 100} className="w-16" />
+                  <Progress
+                    value={(done / DOCUMENT_TYPES.length) * 100}
+                    className="w-16"
+                  />
                 </div>
               </td>
               <td className={cn(CELL, "tabular-nums")}>
-                {present}/{total} <span className="text-muted-foreground">weeks</span>
+                {present}/{total}{" "}
+                <span className="text-muted-foreground">weeks</span>
               </td>
-              <td className={CELL} onClick={(e) => e.stopPropagation()}>
+              <td
+                className={CELL}
+                onClick={(e) => e.stopPropagation()}
+                onKeyDown={(e) => e.stopPropagation()}
+              >
                 <DropdownMenu>
                   <DropdownMenuTrigger
                     render={
-                      <Button variant="ghost" size="icon-sm" aria-label="Actions">
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label="Actions"
+                      >
                         <DotsThreeIcon weight="bold" />
                       </Button>
                     }
@@ -98,10 +130,12 @@ export function MentorStudents() {
                       <ChatCircleIcon weight={ICON_WEIGHT} />
                       Message student
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => message(SCHOOL_TEACHER.name)}>
-                      <ChalkboardTeacherIcon weight={ICON_WEIGHT} />
-                      Message teacher
-                    </DropdownMenuItem>
+                    {teacherName ? (
+                      <DropdownMenuItem onClick={() => message(teacherName)}>
+                        <ChalkboardTeacherIcon weight={ICON_WEIGHT} />
+                        Message teacher
+                      </DropdownMenuItem>
+                    ) : null}
                   </DropdownMenuContent>
                 </DropdownMenu>
               </td>
@@ -114,7 +148,7 @@ export function MentorStudents() {
         <MentorStudentSheet
           open={openStudent !== null}
           student={shown}
-          book={book}
+          weeks={weeks}
           tab={tab}
           onTabChange={setTab}
           onClose={() => setOpenId(null)}

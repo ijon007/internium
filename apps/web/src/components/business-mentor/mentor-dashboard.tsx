@@ -1,17 +1,31 @@
 "use client";
 
-import { ICON_WEIGHT } from "@/constants/navigation";
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@internium/ui/components/card";
-import { ArrowRightIcon, CalendarCheckIcon, ChatsCircleIcon, StudentIcon } from "@phosphor-icons/react";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@internium/ui/components/card";
+import {
+  ArrowRightIcon,
+  CalendarCheckIcon,
+  ChatsCircleIcon,
+  StudentIcon,
+} from "@phosphor-icons/react";
 import Link from "next/link";
 import { AdminPage, SURFACE } from "@/components/admin/admin-table";
-import { AttendanceButtons, useMarkAttendance, weekLabel } from "@/components/business-mentor/attendance-controls";
+import {
+  AttendanceButtons,
+  useMarkAttendance,
+  weekLabel,
+} from "@/components/business-mentor/attendance-controls";
 import { NoStudents } from "@/components/business-mentor/mentor-attendance";
 import { StatusBadge, statusVars } from "@/components/status-badge";
+import { entryFor } from "@/constants/business-mentor";
 import { CHAT_PATH, MOCK_CONVERSATIONS } from "@/constants/chat";
-import { CURRENT_WEEK, MENTOR_COMPANY, MENTOR_STUDENTS, entryFor } from "@/constants/business-mentor";
-import { classOf } from "@/constants/teacher";
-import { useAttendance } from "@/lib/attendance-store";
+import { ICON_WEIGHT } from "@/constants/navigation";
+import { useMentorWorkspace } from "@/hooks/use-mentor-workspace";
 import { cn } from "@/lib/utils";
 import { getRoleHref } from "@/utils/navigation";
 
@@ -21,16 +35,23 @@ const CHAT_HREF = getRoleHref("business-mentor", CHAT_PATH);
 const unread = MOCK_CONVERSATIONS.reduce((n, c) => n + (c.unreadCount ?? 0), 0);
 
 export function MentorDashboard() {
-  const book = useAttendance();
+  const data = useMentorWorkspace();
   const { markPresent, askAbsent, dialog } = useMarkAttendance();
-  const rows = MENTOR_STUDENTS.map((s) => ({ student: s, entry: entryFor(book, s.id, CURRENT_WEEK) }));
-  const toConfirm = rows.filter((r) => r.entry.status === "pending").length;
+  const students = data?.students ?? [];
+  const currentWeek = data?.currentWeek ?? "";
+  const rows = students.map((s) => ({
+    student: s,
+    entry: entryFor(s.attendance, currentWeek),
+  }));
+  const toConfirm = currentWeek
+    ? rows.filter((r) => r.entry.status === "pending").length
+    : 0;
 
   const cards = [
     {
       label: "Students at my company",
-      value: MENTOR_STUDENTS.length,
-      hint: MENTOR_COMPANY.name,
+      value: students.length,
+      hint: data?.companyName || "Waiting for placements",
       icon: StudentIcon,
       href: STUDENTS_HREF,
       warn: false,
@@ -54,7 +75,10 @@ export function MentorDashboard() {
   ];
 
   return (
-    <AdminPage title="Dashboard" description="Your interns, their weekly attendance and messages.">
+    <AdminPage
+      title="Dashboard"
+      description="Your interns, their weekly attendance and messages."
+    >
       <section className="grid gap-3 sm:grid-cols-3">
         {cards.map((card) => (
           <Link
@@ -64,7 +88,10 @@ export function MentorDashboard() {
           >
             <Card
               size="sm"
-              className={cn(SURFACE, "h-full justify-between transition-colors duration-150 [@media(hover:hover)]:hover:bg-muted/30")}
+              className={cn(
+                SURFACE,
+                "h-full justify-between transition-colors duration-150 [@media(hover:hover)]:hover:bg-muted/30",
+              )}
             >
               <CardHeader>
                 <CardTitle className="text-[11px] font-medium tracking-[0.01em] text-muted-foreground">
@@ -75,7 +102,9 @@ export function MentorDashboard() {
                     style={card.warn ? statusVars("uploaded") : undefined}
                     className={cn(
                       "flex size-7 items-center justify-center rounded-full",
-                      card.warn ? "status-tint" : "bg-primary/12 text-foreground",
+                      card.warn
+                        ? "status-tint"
+                        : "bg-primary/12 text-foreground",
                     )}
                   >
                     <card.icon weight={ICON_WEIGHT} className="size-3.5" />
@@ -86,7 +115,9 @@ export function MentorDashboard() {
                 <p className="font-heading text-[1.75rem] leading-none font-semibold tracking-[-0.02em] tabular-nums">
                   {card.value}
                 </p>
-                <p className="mt-1.5 truncate text-[11px] leading-snug text-muted-foreground">{card.hint}</p>
+                <p className="mt-1.5 truncate text-[11px] leading-snug text-muted-foreground">
+                  {card.hint}
+                </p>
               </CardContent>
             </Card>
           </Link>
@@ -101,7 +132,7 @@ export function MentorDashboard() {
               href={ATTENDANCE_HREF}
               className="flex items-center gap-1 text-[11px] text-muted-foreground transition-colors hover:text-foreground"
             >
-              {weekLabel(CURRENT_WEEK)}
+              {currentWeek ? weekLabel(currentWeek) : "This week"}
               <ArrowRightIcon weight={ICON_WEIGHT} className="size-3" />
             </Link>
           </CardAction>
@@ -116,18 +147,30 @@ export function MentorDashboard() {
                   key={s.id}
                   className="flex items-center gap-3 rounded-lg px-2.5 py-2 text-xs transition-colors duration-150 [@media(hover:hover)]:hover:bg-muted/50"
                 >
-                  <Link href={`${STUDENTS_HREF}?student=${s.id}`} className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <Link
+                    href={`${STUDENTS_HREF}?student=${s.id}`}
+                    className="flex min-w-0 flex-1 flex-col gap-0.5"
+                  >
                     <span className="truncate font-medium">{s.name}</span>
                     <span className="truncate text-muted-foreground">
-                      {classOf(s.classId)?.name ?? "—"}
+                      {s.className || "—"}
                       {entry.reason ? ` · ${entry.reason}` : ""}
                     </span>
                   </Link>
                   <StatusBadge status={entry.status} />
                   <AttendanceButtons
                     entry={entry}
-                    onPresent={() => markPresent(s.id, s.name, CURRENT_WEEK, entry)}
-                    onAbsent={() => askAbsent({ studentId: s.id, name: s.name, week: CURRENT_WEEK, reason: entry.reason })}
+                    onPresent={() =>
+                      void markPresent(s.id, s.name, currentWeek, entry)
+                    }
+                    onAbsent={() =>
+                      askAbsent({
+                        studentId: s.id,
+                        name: s.name,
+                        week: currentWeek,
+                        reason: entry.reason,
+                      })
+                    }
                   />
                 </li>
               ))}
