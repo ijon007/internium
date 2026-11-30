@@ -1,6 +1,5 @@
 "use client";
 
-import { ICON_WEIGHT } from "@/constants/navigation";
 import { Button } from "@internium/ui/components/button";
 import { Calendar } from "@internium/ui/components/calendar";
 import {
@@ -12,16 +11,22 @@ import {
   DialogTitle,
 } from "@internium/ui/components/dialog";
 import { Field, FieldGroup, FieldLabel } from "@internium/ui/components/field";
-import { Popover, PopoverContent, PopoverTrigger } from "@internium/ui/components/popover";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@internium/ui/components/popover";
 import { Textarea } from "@internium/ui/components/textarea";
 import { CalendarBlankIcon, UserMinusIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { PRESS } from "@/components/admin/admin-table";
+import { ICON_WEIGHT } from "@/constants/navigation";
 import { dateFormat } from "@/lib/date-format";
 import { cn } from "@/lib/utils";
 
 const pad = (n: number) => String(n).padStart(2, "0");
-const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const ymd = (d: Date) =>
+  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 export function AddAbsenceDialog({
   open,
@@ -55,24 +60,45 @@ export function AddAbsenceDialog({
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>Add absence</DialogTitle>
-          <DialogDescription>Recorded by you for {studentName}.</DialogDescription>
+          <DialogDescription>
+            Recorded by you for {studentName}.
+          </DialogDescription>
         </DialogHeader>
         <FieldGroup className="gap-3">
           <Field>
             <FieldLabel>Date</FieldLabel>
             <Popover open={picking} onOpenChange={setPicking}>
               <PopoverTrigger
-                render={<Button variant="outline" className={cn("w-full justify-start gap-1.5 font-normal tabular-nums", PRESS)} />}
+                render={
+                  <Button
+                    variant="outline"
+                    className={cn(
+                      "w-full justify-start gap-1.5 font-normal tabular-nums",
+                      PRESS,
+                    )}
+                  />
+                }
               >
-                <CalendarBlankIcon weight={ICON_WEIGHT} className="text-muted-foreground" />
-                {selected ? dateFormat({ day: "numeric", month: "short", year: "numeric" }).format(selected) : "Pick a date"}
+                <CalendarBlankIcon
+                  weight={ICON_WEIGHT}
+                  className="text-muted-foreground"
+                />
+                {selected
+                  ? dateFormat({
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    }).format(selected)
+                  : "Pick a date"}
               </PopoverTrigger>
               <PopoverContent align="start" className="w-auto p-0">
                 <Calendar
                   mode="single"
                   selected={selected}
                   defaultMonth={selected}
-                  disabled={today ? { after: new Date(`${today}T00:00:00`) } : undefined}
+                  disabled={
+                    today ? { after: new Date(`${today}T00:00:00`) } : undefined
+                  }
                   onSelect={(d) => {
                     if (!d) return;
                     setDate(ymd(d));
@@ -96,7 +122,11 @@ export function AddAbsenceDialog({
           <Button variant="ghost" className={PRESS} onClick={onClose}>
             Cancel
           </Button>
-          <Button className={PRESS} disabled={!date || !reason.trim()} onClick={() => onAdd(date, reason.trim())}>
+          <Button
+            className={PRESS}
+            disabled={!date || !reason.trim()}
+            onClick={() => onAdd(date, reason.trim())}
+          >
             <UserMinusIcon weight={ICON_WEIGHT} />
             Add absence
           </Button>
