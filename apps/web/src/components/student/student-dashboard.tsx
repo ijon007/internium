@@ -21,21 +21,12 @@ import {
 import Link from "next/link";
 import { AdminPage, SURFACE, formatDate } from "@/components/admin/admin-table";
 import { StatusBadge, statusVars } from "@/components/status-badge";
-import {
-  MY_ABSENCES,
-  MY_DOCUMENTS,
-  type StudentDocStatus,
-} from "@/constants/student";
+import type { StudentDocStatus } from "@/constants/student";
+import { useStudentWorkspace } from "@/hooks/use-student-workspace";
 import { cn } from "@/lib/utils";
 import { getRoleHref } from "@/utils/navigation";
 
 const DOCS_HREF = getRoleHref("student", "documents");
-
-const approved = MY_DOCUMENTS.filter((d) => d.status === "approved").length;
-const returned = MY_DOCUMENTS.filter((d) => d.status === "returned");
-const nextDeadline = MY_DOCUMENTS.filter((d) => d.deadline && d.status !== "approved")
-  .sort((a, b) => (a.deadline ?? "").localeCompare(b.deadline ?? ""))[0];
-const thisYear = MY_ABSENCES.length;
 
 type AttentionItem = {
   id: string;
@@ -46,94 +37,115 @@ type AttentionItem = {
   icon: typeof ArrowUUpLeftIcon;
 };
 
-const ATTENTION: AttentionItem[] = [
-  ...MY_DOCUMENTS.flatMap((d) =>
-    (d.entries ?? [d]).filter((e) => e.status === "returned").map((e) => ({
-      id: `${d.id}-${e.id}-r`,
-      doc: d.id,
-      status: "returned" as const,
-      title: d.entries ? `${d.label} · ${e.label}` : d.label,
-      detail: e.comment ?? "Returned by your teacher",
-      icon: ArrowUUpLeftIcon,
-    })),
-  ),
-  ...MY_DOCUMENTS.flatMap((d) =>
-    (d.entries ?? [d]).filter((e) => e.status === "missing").map((e) => ({
-      id: `${d.id}-${e.id}-m`,
-      doc: d.id,
-      status: "missing" as const,
-      title: d.entries ? `${d.label} · ${e.label}` : d.label,
-      detail: d.deadline ? `Due ${formatDate(d.deadline)}` : "Not uploaded yet",
-      icon: FileDashedIcon,
-    })),
-  ),
-  ...MY_DOCUMENTS.flatMap((d) =>
-    (d.entries ?? [d]).filter((e) => e.status === "generated").map((e) => ({
-      id: `${d.id}-${e.id}-g`,
-      doc: d.id,
-      status: "generated" as const,
-      title: d.entries ? `${d.label} · ${e.label}` : d.label,
-      detail: "New copy ready to download",
-      icon: DownloadSimpleIcon,
-    })),
-  ),
-];
-
-const CARDS = [
-  {
-    label: "Documents approved",
-    value: (
-      <>
-        {approved}
-        <span className="text-muted-foreground/60">/{MY_DOCUMENTS.length}</span>
-      </>
-    ),
-    hint: approved === MY_DOCUMENTS.length ? "All done" : `${MY_DOCUMENTS.length - approved} to go`,
-    icon: CheckCircleIcon,
-    tint: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
-  },
-  {
-    label: "Returned",
-    value: returned.length,
-    hint: returned.length ? "Needs your action" : "Nothing returned",
-    icon: ArrowUUpLeftIcon,
-    tint: returned.length
-      ? "status-tint"
-      : "bg-muted text-muted-foreground",
-  },
-  {
-    label: "Next deadline",
-    value: nextDeadline?.deadline
-      ? dateFormat({ day: "numeric", month: "short" }).format(
-          new Date(nextDeadline.deadline),
-        )
-      : "—",
-    hint: nextDeadline?.label ?? "No upcoming deadlines",
-    icon: CalendarDotsIcon,
-    tint: "bg-primary/12 text-foreground",
-  },
-  {
-    label: "Absences this year",
-    value: thisYear,
-    hint: thisYear === 1 ? "1 day" : `${thisYear} days`,
-    icon: UserMinusIcon,
-    tint: "bg-primary/12 text-foreground",
-  },
-];
-
 export function StudentDashboard() {
+  const { documents, absences } = useStudentWorkspace();
+  const thisYear = new Date().getFullYear().toString();
+  const approved = documents.filter((d) => d.status === "approved").length;
+  const returned = documents.filter((d) => d.status === "returned");
+  const nextDeadline = documents
+    .filter((d) => d.deadline && d.status !== "approved")
+    .toSorted((a, b) => (a.deadline ?? "").localeCompare(b.deadline ?? ""))[0];
+  const absencesThisYear = absences.filter((a) => a.date.startsWith(thisYear));
+
+  const attention: AttentionItem[] = [
+    ...documents.flatMap((d) =>
+      (d.entries ?? [d])
+        .filter((e) => e.status === "returned")
+        .map((e) => ({
+          id: `${d.id}-${e.id}-r`,
+          doc: d.id,
+          status: "returned" as const,
+          title: d.entries ? `${d.label} · ${e.label}` : d.label,
+          detail: e.comment ?? "Returned by your teacher",
+          icon: ArrowUUpLeftIcon,
+        })),
+    ),
+    ...documents.flatMap((d) =>
+      (d.entries ?? [d])
+        .filter((e) => e.status === "missing")
+        .map((e) => ({
+          id: `${d.id}-${e.id}-m`,
+          doc: d.id,
+          status: "missing" as const,
+          title: d.entries ? `${d.label} · ${e.label}` : d.label,
+          detail: d.deadline ? `Due ${formatDate(d.deadline)}` : "Not uploaded yet",
+          icon: FileDashedIcon,
+        })),
+    ),
+    ...documents.flatMap((d) =>
+      (d.entries ?? [d])
+        .filter((e) => e.status === "generated")
+        .map((e) => ({
+          id: `${d.id}-${e.id}-g`,
+          doc: d.id,
+          status: "generated" as const,
+          title: d.entries ? `${d.label} · ${e.label}` : d.label,
+          detail: "New copy ready to download",
+          icon: DownloadSimpleIcon,
+        })),
+    ),
+  ];
+
+  const cards = [
+    {
+      label: "Documents approved",
+      value: (
+        <>
+          {approved}
+          <span className="text-muted-foreground/60">/{documents.length}</span>
+        </>
+      ),
+      hint:
+        documents.length > 0 && approved === documents.length
+          ? "All done"
+          : `${Math.max(0, documents.length - approved)} to go`,
+      icon: CheckCircleIcon,
+      tint: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+    },
+    {
+      label: "Returned",
+      value: returned.length,
+      hint: returned.length ? "Needs your action" : "Nothing returned",
+      icon: ArrowUUpLeftIcon,
+      tint: returned.length ? "status-tint" : "bg-muted text-muted-foreground",
+    },
+    {
+      label: "Next deadline",
+      value: nextDeadline?.deadline
+        ? dateFormat({ day: "numeric", month: "short" }).format(
+            new Date(nextDeadline.deadline),
+          )
+        : "—",
+      hint: nextDeadline?.label ?? "No upcoming deadlines",
+      icon: CalendarDotsIcon,
+      tint: "bg-primary/12 text-foreground",
+    },
+    {
+      label: "Absences this year",
+      value: absencesThisYear.length,
+      hint:
+        absencesThisYear.length === 1
+          ? "1 day"
+          : `${absencesThisYear.length} days`,
+      icon: UserMinusIcon,
+      tint: "bg-primary/12 text-foreground",
+    },
+  ];
+
   return (
     <AdminPage title="Dashboard" description="Your internship documents and attendance at a glance.">
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {CARDS.map((card) => (
+        {cards.map((card) => (
           <Card key={card.label} size="sm" className={cn(SURFACE, "justify-between")}>
             <CardHeader>
               <CardTitle className="text-[11px] font-medium tracking-[0.01em] text-muted-foreground">
                 {card.label}
               </CardTitle>
               <CardAction>
-                <span style={card.label === "Returned" ? statusVars("returned") : undefined}
-                  className={cn("flex size-7 items-center justify-center rounded-full", card.tint)}>
+                <span
+                  style={card.label === "Returned" ? statusVars("returned") : undefined}
+                  className={cn("flex size-7 items-center justify-center rounded-full", card.tint)}
+                >
                   <card.icon weight={ICON_WEIGHT} className="size-3.5" />
                 </span>
               </CardAction>
@@ -164,13 +176,13 @@ export function StudentDashboard() {
           </CardAction>
         </CardHeader>
         <CardContent className="px-1.5 pb-1.5">
-          {ATTENTION.length === 0 ? (
+          {attention.length === 0 ? (
             <p className="px-2.5 py-8 text-center text-xs text-muted-foreground">
               You're all caught up.
             </p>
           ) : (
             <ul className="flex flex-col">
-              {ATTENTION.map((item) => (
+              {attention.map((item) => (
                 <li key={item.id}>
                   <Link
                     href={`${DOCS_HREF}?doc=${item.doc}`}
@@ -179,9 +191,7 @@ export function StudentDashboard() {
                     <item.icon weight={ICON_WEIGHT} className="size-4 shrink-0 text-muted-foreground" />
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="truncate font-medium">{item.title}</span>
-                      <span className="truncate text-muted-foreground">
-                        {item.detail}
-                      </span>
+                      <span className="truncate text-muted-foreground">{item.detail}</span>
                     </span>
                     <StatusBadge status={item.status} />
                     <ArrowRightIcon

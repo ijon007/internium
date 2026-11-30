@@ -30,7 +30,7 @@ import {
   type FieldValues,
   isFilled,
 } from "@/constants/document-fields";
-import { ME, type StudentDocument } from "@/constants/student";
+import type { StudentDocument } from "@/constants/student";
 import { ParsedTemplate } from "@/components/documents/parsed-template";
 import { useRetained } from "@/hooks/use-retained";
 import { cn } from "@/lib/utils";
@@ -50,27 +50,38 @@ const PAPER = cn(
   "[&_p]:my-1.5",
 );
 
-const DRAFTS = new Map<string, FieldValues>();
-
-function initialValues(doc: StudentDocument): FieldValues {
-  return DRAFTS.get(doc.id) ?? { studentName: ME.name, schoolYear: "2026/2027" };
+function initialValues(doc: StudentDocument, prefill: FieldValues): FieldValues {
+  return { ...prefill, ...doc.values };
 }
 
 /** In-app filling of a generated document: the template is drawn as paper with inline blanks. */
 export function DocumentFillSheet({
   doc,
+  prefill = {},
   onClose,
   onSubmit,
+  onSaveDraft,
 }: {
   doc: StudentDocument | null;
+  prefill?: FieldValues;
   onClose: () => void;
   onSubmit: (doc: StudentDocument, values: FieldValues) => void;
+  onSaveDraft?: (doc: StudentDocument, values: FieldValues) => void;
 }) {
   const shown = useRetained(doc);
   return (
     <Sheet open={doc !== null} onOpenChange={(o) => !o && onClose()}>
       <SheetContent showCloseButton={false} className="gap-0 data-[side=right]:sm:max-w-[min(900px,90vw)]">
-        {shown ? <FillForm key={shown.id} doc={shown} onClose={onClose} onSubmit={onSubmit} /> : null}
+        {shown ? (
+          <FillForm
+            key={`${shown.id}-${Object.keys(shown.values ?? {}).length}`}
+            doc={shown}
+            prefill={prefill}
+            onClose={onClose}
+            onSubmit={onSubmit}
+            onSaveDraft={onSaveDraft}
+          />
+        ) : null}
       </SheetContent>
     </Sheet>
   );
@@ -78,15 +89,19 @@ export function DocumentFillSheet({
 
 function FillForm({
   doc,
+  prefill,
   onClose,
   onSubmit,
+  onSaveDraft,
 }: {
   doc: StudentDocument;
+  prefill: FieldValues;
   onClose: () => void;
   onSubmit: (doc: StudentDocument, values: FieldValues) => void;
+  onSaveDraft?: (doc: StudentDocument, values: FieldValues) => void;
 }) {
   const schema = DOCUMENT_FIELDS[doc.id];
-  const [values, setValues] = useState<FieldValues>(() => initialValues(doc));
+  const [values, setValues] = useState<FieldValues>(() => initialValues(doc, prefill));
   const [tried, setTried] = useState(false);
   const all = schema.sections.flatMap((s) => s.fields);
   const fields = new Map(all.map((f) => [f.id, f]));
@@ -143,7 +158,7 @@ function FillForm({
           variant="ghost"
           className={PRESS}
           onClick={() => {
-            DRAFTS.set(doc.id, values);
+            onSaveDraft?.(doc, values);
             onClose();
           }}
         >
@@ -154,7 +169,6 @@ function FillForm({
           onClick={() => {
             setTried(true);
             if (!complete) return;
-            DRAFTS.delete(doc.id);
             onSubmit(doc, values);
           }}
         >
@@ -243,6 +257,10 @@ function InlineBlank({
       return <DateBlank label={field.label} value={text} className={line} onChange={onChange} />;
     case "signature":
       return <SignaturePad value={text} invalid={invalid} onChange={onChange} />;
+    default: {
+      const _exhaustive: never = field;
+      return _exhaustive;
+    }
   }
 }
 

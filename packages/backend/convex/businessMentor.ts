@@ -223,15 +223,16 @@ export const workspace = query({
             certificate: "missing",
           } as Record<
             Doc<"coordinatorDocuments">["type"],
-            Doc<"coordinatorDocuments">["status"] | "missing"
+            "missing" | "uploaded" | "approved" | "returned"
           >;
           const files: Partial<
             Record<Doc<"coordinatorDocuments">["type"], string>
           > = {};
           for (const doc of documents) {
             if (doc.studentEmail !== row.email) continue;
+            if (doc.status === "generated") continue;
             statuses[doc.type] = doc.status;
-            files[doc.type] = doc._id;
+            if (doc.storageId) files[doc.type] = doc._id;
           }
           return {
             id: account?._id ?? row._id,
@@ -264,6 +265,7 @@ export const document = query({
       .withIndex("by_email", (q) => q.eq("email", file.studentEmail))
       .unique();
     if (!row || !isMine(scope, row)) return null;
+    if (!file.storageId) return null;
     const url = await ctx.storage.getUrl(file.storageId);
     return url ? { name: file.name, url } : null;
   },

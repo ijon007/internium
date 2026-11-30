@@ -122,15 +122,16 @@ export const workspace = query({
           certificate: "missing",
         } as Record<
           Doc<"coordinatorDocuments">["type"],
-          Doc<"coordinatorDocuments">["status"] | "missing"
+          "missing" | "uploaded" | "approved" | "returned"
         >;
         const files: Partial<
           Record<Doc<"coordinatorDocuments">["type"], string>
         > = {};
         for (const doc of documents) {
           if (doc.studentEmail !== email) continue;
+          if (doc.status === "generated") continue;
           statuses[doc.type] = doc.status;
-          files[doc.type] = doc._id;
+          if (doc.storageId) files[doc.type] = doc._id;
         }
         return {
           id,
@@ -168,7 +169,7 @@ export const document = query({
   handler: async (ctx, { id }) => {
     if (!(await canCoordinate(ctx))) return null;
     const file = await ctx.db.get(id);
-    if (!file) return null;
+    if (!file?.storageId) return null;
     const url = await ctx.storage.getUrl(file.storageId);
     return url ? { name: file.name, url } : null;
   },
