@@ -12,6 +12,7 @@ import type * as backups from "../backups.js";
 import type * as businessMentor from "../businessMentor.js";
 import type * as coordinator from "../coordinator.js";
 import type * as student from "../student.js";
+import type * as teacher from "../teacher.js";
 import type * as users from "../users.js";
 
 import type {
@@ -25,6 +26,7 @@ declare const fullApi: ApiFromModules<{
   businessMentor: typeof businessMentor;
   coordinator: typeof coordinator;
   student: typeof student;
+  teacher: typeof teacher;
   users: typeof users;
 }>;
 

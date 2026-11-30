@@ -1,5 +1,6 @@
 "use client";
 
+import { api } from "@internium/backend/convex/_generated/api";
 import { Button } from "@internium/ui/components/button";
 import {
   DropdownMenu,
@@ -18,6 +19,8 @@ import {
   UserIcon,
   UserMinusIcon,
 } from "@phosphor-icons/react";
+import { useMutation } from "convex/react";
+import type { FunctionArgs } from "convex/server";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -36,21 +39,14 @@ import { CHAT_PATH } from "@/constants/chat";
 import { ICON_WEIGHT } from "@/constants/navigation";
 import {
   ABSENCE_THRESHOLD,
-  addAbsence,
-  applyReview,
-  classOf,
-  companyOf,
   docsApproved,
-  docTypeLabel,
-  reviewKey,
-  TEACHER_CLASSES,
-  TEACHER_COMPANIES,
   TEACHER_DOC_TYPES,
-  TEACHER_STUDENTS,
-  type TeacherDocType,
+  type TeacherFile,
   type TeacherStudent,
 } from "@/constants/teacher";
 import { useRetained } from "@/hooks/use-retained";
+import { useTeacherWorkspace } from "@/hooks/use-teacher-workspace";
+import { teacherError } from "@/lib/teacher-error";
 import { cn } from "@/lib/utils";
 import { getRoleHref } from "@/utils/navigation";
 
@@ -66,7 +62,9 @@ export function useMessage() {
 }
 
 export function TeacherStudents() {
-  const [students, setStudents] = useState(TEACHER_STUDENTS);
+  const { students, classes } = useTeacherWorkspace();
+  const reviewDoc = useMutation(api.teacher.review);
+  const recordAbsence = useMutation(api.teacher.addAbsence);
   const [query, setQuery] = useState("");
   const [classId, setClassId] = useState("all");
   const [companyId, setCompanyId] = useState("all");
@@ -74,28 +72,29 @@ export function TeacherStudents() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [tab, setTab] = useState("info");
   const [absenceFor, setAbsenceFor] = useState<string | null>(null);
-  const [docType, setDocType] = useState<TeacherDocType | null>(null);
+  const [fileId, setFileId] = useState<string | null>(null);
   const message = useMessage();
   const openStudent = students.find((s) => s.id === openId) ?? null;
   const shown = useRetained(openStudent);
   const absenceStudent = students.find((s) => s.id === absenceFor) ?? null;
   const shownAbsence = useRetained(absenceStudent);
+  const companies = [
+    ...new Map(
+      students
+        .filter((s) => s.companyId)
+        .map((s) => [s.companyId, s.companyName] as const),
+    ),
+  ];
 
-  // Review from the student sheet: prev/next steps through this student's submitted documents.
   const docItems = shown
-    ? TEACHER_DOC_TYPES.filter(
-        (t) => shown.documents[t.id].versions.length > 0,
-      ).map((t) => ({
-        key: reviewKey(shown.id, t.id),
-        student: shown,
-        type: t.id,
-        doc: shown.documents[t.id],
-      }))
+    ? shown.files
+        .filter((file) => file.status !== "generated")
+        .map((file) => ({ key: file.id, student: shown, file }))
     : [];
-  const reviewing = docItems.find((i) => i.type === docType) ?? null;
+  const reviewing = docItems.find((i) => i.file.id === fileId) ?? null;
   const shownReview = useRetained(reviewing);
   const reviewIndex = shownReview
-    ? docItems.findIndex((i) => i.type === shownReview.type)
+    ? docItems.findIndex((i) => i.file.id === shownReview.file.id)
     : -1;
   const prevDoc = docItems[reviewIndex - 1];
   const nextDoc = reviewIndex >= 0 ? docItems[reviewIndex + 1] : undefined;
@@ -150,7 +149,9 @@ export function TeacherStudents() {
           onChange={setClassId}
           items={[
             { value: "all", label: "All classes" },
-            ...TEACHER_CLASSES.map((c) => ({ value: c.id, label: c.name })),
+            ...classes
+              .filter((c) => !c.archived)
+              .map((c) => ({ value: c.id, label: c.name })),
           ]}
         />
         <AdminDropdown
@@ -159,7 +160,7 @@ export function TeacherStudents() {
           onChange={setCompanyId}
           items={[
             { value: "all", label: "All companies" },
-            ...TEACHER_COMPANIES.map((c) => ({ value: c.id, label: c.name })),
+            ...companies.map(([id, name]) => ({ value: id, label: name })),
           ]}
         />
         <AdminDropdown<AbsenceFilter>
@@ -192,7 +193,6 @@ export function TeacherStudents() {
       >
         {visible.map((s) => {
           const done = docsApproved(s);
-          const company = companyOf(s.companyId);
           const over = s.absences.length > ABSENCE_THRESHOLD;
           return (
             <tr
@@ -201,9 +201,9 @@ export function TeacherStudents() {
               className="cursor-pointer transition-colors hover:bg-muted/40"
             >
               <td className={cn(CELL, "font-medium")}>{s.name}</td>
-              <td className={CELL}>{classOf(s.classId)?.name ?? "—"}</td>
-              <td className={CELL}>{company?.name ?? "—"}</td>
-              <td className={CELL}>{company?.mentor.name ?? "—"}</td>
+              <td className={CELL}>{s.className || "—"}</td>
+              <td className={CELL}>{s.companyName || "—"}</td>
+              <td className={CELL}>{s.mentor?.name ?? "—"}</td>
               <td className={CELL}>
                 <div className="flex items-center gap-2">
                   <span className="w-6 text-muted-foreground tabular-nums">
@@ -232,7 +232,11 @@ export function TeacherStudents() {
                   ) : null}
                 </span>
               </td>
-              <td className={CELL} onClick={(e) => e.stopPropagation()}>
+              <td
+                className={CELL}
+                onClick={(e) => e.stopPropagation()}
+                onKeyDown={(e) => e.stopPropagation()}
+              >
                 <DropdownMenu>
                   <DropdownMenuTrigger
                     render={
@@ -260,8 +264,8 @@ export function TeacherStudents() {
                       Message student
                     </DropdownMenuItem>
                     <DropdownMenuItem
-                      disabled={!company}
-                      onClick={() => company && message(company.mentor.name)}
+                      disabled={!s.mentor}
+                      onClick={() => s.mentor && message(s.mentor.name)}
                     >
                       <BriefcaseIcon weight={ICON_WEIGHT} />
                       Message business mentor
@@ -282,9 +286,9 @@ export function TeacherStudents() {
           onTabChange={setTab}
           onClose={() => {
             setOpenId(null);
-            setDocType(null);
+            setFileId(null);
           }}
-          onOpenDocument={setDocType}
+          onOpenDocument={(file: TeacherFile) => setFileId(file.id)}
           onAddAbsence={() => setAbsenceFor(shown.id)}
           onMessage={message}
         />
@@ -295,16 +299,21 @@ export function TeacherStudents() {
           item={shownReview}
           index={Math.max(reviewIndex, 0)}
           total={docItems.length}
-          onPrev={prevDoc ? () => setDocType(prevDoc.type) : undefined}
-          onNext={nextDoc ? () => setDocType(nextDoc.type) : undefined}
-          onClose={() => setDocType(null)}
+          onPrev={prevDoc ? () => setFileId(prevDoc.file.id) : undefined}
+          onNext={nextDoc ? () => setFileId(nextDoc.file.id) : undefined}
+          onClose={() => setFileId(null)}
           onReview={(action, comment) => {
-            setStudents((cur) =>
-              applyReview(cur, shownReview.key, action, comment),
-            );
-            toast.success(action === "approved" ? "Approved" : "Returned", {
-              description: `${docTypeLabel(shownReview.type)} · ${shownReview.student.name}`,
-            });
+            reviewDoc({
+              id: shownReview.file.id as FunctionArgs<
+                typeof api.teacher.review
+              >["id"],
+              action,
+              comment,
+            }).then(() => {
+              toast.success(action === "approved" ? "Approved" : "Returned", {
+                description: `${shownReview.file.label} · ${shownReview.student.name}`,
+              });
+            }, teacherError);
           }}
         />
       ) : null}
@@ -315,11 +324,12 @@ export function TeacherStudents() {
         onClose={() => setAbsenceFor(null)}
         onAdd={(date, reason) => {
           if (!absenceFor) return;
-          setStudents((cur) => addAbsence(cur, absenceFor, date, reason));
-          toast.success("Absence added", {
-            description: `${shownAbsence?.name} · ${formatDate(date)}`,
-          });
-          setAbsenceFor(null);
+          recordAbsence({ studentId: absenceFor, date, reason }).then(() => {
+            toast.success("Absence added", {
+              description: `${shownAbsence?.name} · ${formatDate(date)}`,
+            });
+            setAbsenceFor(null);
+          }, teacherError);
         }}
       />
     </AdminPage>

@@ -125,6 +125,16 @@ export default defineSchema({
         }),
       ),
     ),
+    reviews: v.optional(
+      v.array(
+        v.object({
+          author: v.string(),
+          createdAt: v.number(),
+          body: v.string(),
+          action: v.union(v.literal("returned"), v.literal("approved")),
+        }),
+      ),
+    ),
   })
     .index("by_student_email", ["studentEmail"])
     .index("by_student_type", ["studentEmail", "type"]),
@@ -134,6 +144,8 @@ export default defineSchema({
     hours: v.number(),
     excused: v.boolean(),
     reason: v.string(),
+    source: v.optional(v.union(v.literal("teacher"), v.literal("mentor"))),
+    recorder: v.optional(v.string()),
   }).index("by_student_email", ["studentEmail"]),
   mentorAttendance: defineTable({
     studentEmail: v.string(),

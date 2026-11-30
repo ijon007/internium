@@ -1,6 +1,5 @@
 "use client";
 
-import { ICON_WEIGHT } from "@/constants/navigation";
 import { Button } from "@internium/ui/components/button";
 import {
   Sheet,
@@ -11,19 +10,37 @@ import {
   SheetTitle,
 } from "@internium/ui/components/sheet";
 import { Textarea } from "@internium/ui/components/textarea";
-import { ArrowUUpLeftIcon, CaretLeftIcon, CaretRightIcon, CheckCircleIcon } from "@phosphor-icons/react";
+import {
+  ArrowUUpLeftIcon,
+  CaretLeftIcon,
+  CaretRightIcon,
+  CheckCircleIcon,
+} from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
-import { PRESS, formatDate } from "@/components/admin/admin-table";
+import { formatDate, PRESS } from "@/components/admin/admin-table";
 import { DocumentViewer } from "@/components/documents/document-viewer";
-import { SHEET_LIST, SHEET_ROW, SheetBody, SheetSection } from "@/components/sheet-section";
+import {
+  SHEET_LIST,
+  SHEET_ROW,
+  SheetBody,
+  SheetSection,
+} from "@/components/sheet-section";
 import { StatusBadge } from "@/components/status-badge";
-import { AttachmentCard, FileIcon } from "@/components/student/student-documents";
-import { type ReviewItem, type ReviewVersion, classOf, docTypeLabel } from "@/constants/teacher";
-import { sampleUrl, type ViewerFile } from "@/lib/document-files";
+import {
+  AttachmentCard,
+  FileIcon,
+} from "@/components/student/student-documents";
+import { ICON_WEIGHT } from "@/constants/navigation";
+import type { ReviewItem, ReviewVersion } from "@/constants/teacher";
+import type { ViewerFile } from "@/lib/document-files";
 import { cn } from "@/lib/utils";
 
-function versionFile(item: ReviewItem, v: ReviewVersion): ViewerFile {
-  return { name: v.file, url: sampleUrl(item.type, v.file), meta: `${v.size} · ${formatDate(v.date)}` };
+function versionFile(v: ReviewVersion): ViewerFile {
+  return {
+    name: v.file,
+    url: v.url,
+    meta: `${v.size} · ${formatDate(v.date)}`.trim(),
+  };
 }
 
 /**
@@ -53,14 +70,15 @@ export function ReviewSheet({
   const [invalid, setInvalid] = useState(false);
   const [viewing, setViewing] = useState<ViewerFile | null>(null);
   const commentRef = useRef<HTMLTextAreaElement>(null);
-  const { doc, student } = item;
-  const latest = doc.versions[0];
-  const reviewable = doc.status === "uploaded";
+  const { file, student } = item;
+  const latest = file.versions[0];
+  const reviewable = file.status === "uploaded";
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset the draft when the document changes
   useEffect(() => {
     setComment("");
     setInvalid(false);
-  }, [item.key]);
+  }, [file.id]);
 
   useEffect(() => {
     if (!open || viewing) return;
@@ -88,40 +106,59 @@ export function ReviewSheet({
       <SheetContent>
         <SheetHeader>
           <SheetTitle className="flex items-center gap-2">
-            {docTypeLabel(item.type)}
-            <StatusBadge status={doc.status} />
+            {file.label}
+            <StatusBadge status={file.status} />
           </SheetTitle>
           <SheetDescription>
-            {student.name} · {classOf(student.classId)?.name ?? "—"}
-            {doc.uploadedAt ? ` · Uploaded ${formatDate(doc.uploadedAt)}` : ""}
+            {student.name} · {student.className || "—"}
+            {file.uploadedAt
+              ? ` · Uploaded ${formatDate(file.uploadedAt)}`
+              : ""}
           </SheetDescription>
         </SheetHeader>
 
         <SheetBody key={item.key} className="animate-in fade-in-0 duration-150">
           <SheetSection title="File">
             {latest ? (
-              <AttachmentCard file={versionFile(item, latest)} onOpen={() => setViewing(versionFile(item, latest))} />
+              <AttachmentCard
+                file={versionFile(latest)}
+                onOpen={() => setViewing(versionFile(latest))}
+              />
             ) : (
               <p className="text-muted-foreground">No file yet.</p>
             )}
           </SheetSection>
 
-          <SheetSection title="Version history" count={doc.versions.length}>
-            {doc.versions.length === 0 ? (
+          <SheetSection title="Version history" count={file.versions.length}>
+            {file.versions.length === 0 ? (
               <p className="text-muted-foreground">No uploads yet.</p>
             ) : (
               <ul className={SHEET_LIST}>
-                {doc.versions.map((v, i) => (
+                {file.versions.map((v, i) => (
                   <li key={v.id}>
                     <button
                       type="button"
-                      onClick={() => setViewing(versionFile(item, v))}
-                      className={cn(SHEET_ROW, "w-full cursor-pointer text-left")}
+                      onClick={() => setViewing(versionFile(v))}
+                      className={cn(
+                        SHEET_ROW,
+                        "w-full cursor-pointer text-left",
+                      )}
                     >
-                      <FileIcon name={v.file} className="size-3.5 shrink-0 text-muted-foreground" />
-                      <span className="flex-1 truncate font-medium">{v.file}</span>
-                      {i === 0 ? <span className="text-[10px] text-muted-foreground">Latest</span> : null}
-                      <span className="text-muted-foreground tabular-nums">{formatDate(v.date)}</span>
+                      <FileIcon
+                        name={v.file}
+                        className="size-3.5 shrink-0 text-muted-foreground"
+                      />
+                      <span className="flex-1 truncate font-medium">
+                        {v.file}
+                      </span>
+                      {i === 0 ? (
+                        <span className="text-[10px] text-muted-foreground">
+                          Latest
+                        </span>
+                      ) : null}
+                      <span className="text-muted-foreground tabular-nums">
+                        {formatDate(v.date)}
+                      </span>
                     </button>
                   </li>
                 ))}
@@ -129,16 +166,22 @@ export function ReviewSheet({
             )}
           </SheetSection>
 
-          <SheetSection title="Earlier comments" count={doc.comments.length}>
-            {doc.comments.length === 0 ? (
+          <SheetSection title="Earlier comments" count={file.comments.length}>
+            {file.comments.length === 0 ? (
               <p className="text-muted-foreground">No comments yet.</p>
             ) : (
               <div className="flex flex-col gap-2">
-                {[...doc.comments].reverse().map((c) => (
-                  <figure key={c.id} className="flex flex-col gap-1 rounded-lg bg-muted/50 px-3 py-2.5">
-                    <blockquote className="leading-relaxed text-foreground">{c.body}</blockquote>
+                {[...file.comments].reverse().map((c) => (
+                  <figure
+                    key={c.id}
+                    className="flex flex-col gap-1 rounded-lg bg-muted/50 px-3 py-2.5"
+                  >
+                    <blockquote className="leading-relaxed text-foreground">
+                      {c.body}
+                    </blockquote>
                     <figcaption className="text-[11px] text-muted-foreground">
-                      {c.author} · {formatDate(c.date)} · {c.action === "returned" ? "Returned" : "Approved"}
+                      {c.author} · {formatDate(c.date)} ·{" "}
+                      {c.action === "returned" ? "Returned" : "Approved"}
                     </figcaption>
                   </figure>
                 ))}
@@ -160,7 +203,8 @@ export function ReviewSheet({
               />
               {invalid ? (
                 <p className="text-[11px] text-destructive animate-in fade-in-0 slide-in-from-top-0.5 duration-150">
-                  Add a comment so {student.name.split(" ")[0]} knows what to fix.
+                  Add a comment so {student.name.split(" ")[0]} knows what to
+                  fix.
                 </p>
               ) : null}
             </SheetSection>
@@ -169,15 +213,29 @@ export function ReviewSheet({
 
         <SheetFooter className="justify-between">
           <div className="flex items-center gap-0.5">
-            <Button variant="ghost" size="icon-sm" aria-label="Previous" title="Previous (←)" className={PRESS}
-              disabled={!onPrev} onClick={onPrev}>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Previous"
+              title="Previous (←)"
+              className={PRESS}
+              disabled={!onPrev}
+              onClick={onPrev}
+            >
               <CaretLeftIcon weight="bold" />
             </Button>
             <span className="min-w-10 text-center text-xs text-muted-foreground tabular-nums">
               {index + 1} / {total}
             </span>
-            <Button variant="ghost" size="icon-sm" aria-label="Next" title="Next (→)" className={PRESS}
-              disabled={!onNext} onClick={onNext}>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Next"
+              title="Next (→)"
+              className={PRESS}
+              disabled={!onNext}
+              onClick={onNext}
+            >
               <CaretRightIcon weight="bold" />
             </Button>
           </div>
@@ -187,7 +245,10 @@ export function ReviewSheet({
                 <ArrowUUpLeftIcon weight={ICON_WEIGHT} />
                 Return
               </Button>
-              <Button className={PRESS} onClick={() => onReview("approved", comment)}>
+              <Button
+                className={PRESS}
+                onClick={() => onReview("approved", comment)}
+              >
                 <CheckCircleIcon weight={ICON_WEIGHT} />
                 Approve
               </Button>

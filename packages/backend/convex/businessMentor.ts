@@ -295,6 +295,7 @@ async function syncAbsence(
         hours: WEEK_HOURS,
         excused,
         reason: reason ?? "",
+        source: "mentor",
       });
       return row.absenceId;
     }
@@ -305,6 +306,7 @@ async function syncAbsence(
     hours: WEEK_HOURS,
     excused,
     reason: reason ?? "",
+    source: "mentor",
   });
 }
 
