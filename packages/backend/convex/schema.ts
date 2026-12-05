@@ -9,6 +9,25 @@ export const role = v.union(
   v.literal("business-mentor"),
 );
 
+export const messagePolicy = v.union(
+  v.literal("school"),
+  v.literal("placement"),
+  v.literal("nobody"),
+);
+
+export const userPrefs = v.object({
+  inAppDocuments: v.boolean(),
+  inAppAbsences: v.boolean(),
+  inAppChat: v.boolean(),
+  emailDocuments: v.boolean(),
+  emailAbsences: v.boolean(),
+  emailChat: v.boolean(),
+  chatSound: v.boolean(),
+  enterToSend: v.boolean(),
+  readReceipts: v.boolean(),
+  messagePolicy,
+});
+
 export const mentorTeacherId = v.union(
   v.id("users"),
   v.id("coordinatorTeachers"),
@@ -28,6 +47,7 @@ export default defineSchema({
     company: v.optional(v.string()),
     status: v.optional(v.union(v.literal("active"), v.literal("inactive"))),
     requestedAt: v.optional(v.number()),
+    prefs: v.optional(userPrefs),
   })
     .index("by_clerk_id", ["clerkId"])
     .index("by_role", ["role"]),
@@ -155,6 +175,13 @@ export default defineSchema({
     recordedBy: v.id("users"),
     absenceId: v.optional(v.id("coordinatorAbsences")),
   }).index("by_student_week", ["studentEmail", "week"]),
+  schoolSettings: defineTable({
+    name: v.string(),
+    timezone: v.string(),
+    year: v.string(),
+    weeklyReports: v.boolean(),
+    lockAbsences: v.boolean(),
+  }),
   invitations: defineTable({
     email: v.string(),
     role,
