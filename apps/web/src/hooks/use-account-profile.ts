@@ -3,6 +3,7 @@
 import { useUser } from "@clerk/nextjs";
 import { api } from "@internium/backend/convex/_generated/api";
 import { useConvexAuth, useQuery } from "convex/react";
+import { DEFAULT_USER_PREFS, type UserPrefs } from "@/constants/settings";
 
 export function useAccountProfile() {
   const { user } = useUser();
@@ -21,5 +22,9 @@ export function useAccountProfile() {
     avatar: user?.hasImage ? user.imageUrl : "",
     phone: profile?.phone ?? "",
     role: profile?.role,
+    prefs: {
+      ...DEFAULT_USER_PREFS,
+      ...profile?.prefs,
+    } satisfies UserPrefs,
   };
 }

@@ -16,9 +16,10 @@ import { SecuritySettings } from "@/components/settings/security-settings";
 import {
   parseSettingsTab,
   SETTINGS_TAB_PARAM,
-  SETTINGS_TABS,
+  settingsTabsForRole,
   type SettingsCategory,
 } from "@/constants/settings";
+import { useAccountProfile } from "@/hooks/use-account-profile";
 import { getSettingsHref } from "@/utils/navigation";
 
 const SETTINGS_PANES = {
@@ -32,7 +33,9 @@ const SETTINGS_PANES = {
 export function SettingsView() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const urlTab = parseSettingsTab(searchParams.get(SETTINGS_TAB_PARAM));
+  const { role } = useAccountProfile();
+  const tabs = settingsTabsForRole(role);
+  const urlTab = parseSettingsTab(searchParams.get(SETTINGS_TAB_PARAM), role);
   const [tab, setTab] = useState<SettingsCategory>(urlTab);
 
   useEffect(() => {
@@ -44,20 +47,20 @@ export function SettingsView() {
       value={tab}
       onValueChange={(value) => {
         if (typeof value !== "string") return;
-        const next = parseSettingsTab(value);
+        const next = parseSettingsTab(value, role);
         setTab(next);
         router.replace(getSettingsHref(next), { scroll: false });
       }}
       className="gap-4"
     >
       <TabsList>
-        {SETTINGS_TABS.map((item) => (
+        {tabs.map((item) => (
           <TabsTrigger key={item.slug} value={item.slug}>
             {item.title}
           </TabsTrigger>
         ))}
       </TabsList>
-      {SETTINGS_TABS.map((item) => {
+      {tabs.map((item) => {
         const Pane = SETTINGS_PANES[item.slug];
         return (
           <TabsContent

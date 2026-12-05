@@ -1,6 +1,18 @@
 "use client";
 
+import { useClerk } from "@clerk/nextjs";
 import { api } from "@internium/backend/convex/_generated/api";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@internium/ui/components/alert-dialog";
 import {
   Avatar,
   AvatarFallback,
@@ -36,6 +48,7 @@ function AccountFields({
 }: {
   profile: ReturnType<typeof useAccountProfile>;
 }) {
+  const { signOut } = useClerk();
   const updateProfile = useMutation(api.users.updateOwnProfile);
   const fileRef = useRef<HTMLInputElement>(null);
   const [draftName, setName] = useState<string>();
@@ -194,6 +207,39 @@ function AccountFields({
             </div>
           </SettingsFieldRow>
         </SettingsList>
+      </SettingsSection>
+
+      <SettingsSection
+        title="Session"
+        caption="Ends Internium on this device."
+        flush
+      >
+        <div className="flex items-center justify-between gap-3 px-3 py-2">
+          <span className="text-xs leading-none font-medium">Log out</span>
+          <AlertDialog>
+            <AlertDialogTrigger render={<Button variant="destructive" size="sm" />}>
+              Log out
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Log out?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  You will need to sign in again to open Internium on this
+                  device.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction
+                  variant="destructive"
+                  onClick={() => void signOut({ redirectUrl: "/sign-in" })}
+                >
+                  Log out
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </div>
       </SettingsSection>
     </SettingsPane>
   );

@@ -6,6 +6,7 @@ import { Button } from "@internium/ui/components/button";
 import { Textarea } from "@internium/ui/components/textarea";
 import { type FormEvent, type KeyboardEvent, useEffect, useState } from "react";
 import { useChat } from "@/hooks/use-chat";
+import { useUserPrefs } from "@/hooks/use-user-prefs";
 
 type MessageEditFormProps = {
   conversationId: string;
@@ -19,6 +20,7 @@ export function MessageEditForm({
   initialBody,
 }: MessageEditFormProps) {
   const { editMessage, setEditingMessageId } = useChat();
+  const { prefs } = useUserPrefs();
   const [body, setBody] = useState(initialBody);
 
   useEffect(() => {
@@ -40,7 +42,7 @@ export function MessageEditForm({
       setEditingMessageId(null);
       return;
     }
-    if (event.key === "Enter" && !event.shiftKey) {
+    if (event.key === "Enter" && !event.shiftKey && prefs.enterToSend) {
       event.preventDefault();
       save();
     }
