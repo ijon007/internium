@@ -21,6 +21,7 @@ import { ReplyQuote } from "@/components/chat/reply-quote";
 import { REACTION_EMOJIS } from "@/constants/chat";
 import { ICON_WEIGHT } from "@/constants/navigation";
 import { useChat } from "@/hooks/use-chat";
+import { useUserPrefs } from "@/hooks/use-user-prefs";
 import { cn } from "@/lib/utils";
 import type { ChatAttachment, ChatReplyRef } from "@/types/chat";
 
@@ -46,6 +47,7 @@ const MOCK_FILES: ChatAttachment[] = [
 
 export function ChatComposer({ conversationId, name }: ChatComposerProps) {
   const { replyTarget, setReplyTarget, sendMessage } = useChat();
+  const { prefs } = useUserPrefs();
   const shownReply = useExitingReply(replyTarget);
   const [draft, setDraft] = useState("");
   const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
@@ -73,7 +75,7 @@ export function ChatComposer({ conversationId, name }: ChatComposerProps) {
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key !== "Enter" || event.shiftKey) return;
+    if (event.key !== "Enter" || event.shiftKey || !prefs.enterToSend) return;
     event.preventDefault();
     submit();
   };

@@ -5,12 +5,14 @@ export function SettingsSwitchField({
   label,
   description,
   checked,
+  disabled,
   onCheckedChange,
 }: {
   id: string;
   label: string;
   description?: string;
   checked: boolean;
+  disabled?: boolean;
   onCheckedChange: (checked: boolean) => void;
 }) {
   return (
@@ -29,6 +31,7 @@ export function SettingsSwitchField({
         id={id}
         size="sm"
         checked={checked}
+        disabled={disabled}
         onCheckedChange={onCheckedChange}
       />
     </div>

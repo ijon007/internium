@@ -11,13 +11,17 @@ import {
   type Icon,
   LockSimpleIcon,
 } from "@phosphor-icons/react";
-import { useState } from "react";
 import {
   SettingsList,
   SettingsPane,
   SettingsSection,
 } from "@/components/settings/settings-section";
 import { SettingsSwitchField } from "@/components/settings/settings-switch-field";
+import {
+  canSetMessagePolicy,
+  type MessagePolicy,
+} from "@/constants/settings";
+import { useUserPrefs } from "@/hooks/use-user-prefs";
 import { cn } from "@/lib/utils";
 
 const MESSAGE_POLICIES = [
@@ -37,8 +41,6 @@ const MESSAGE_POLICIES = [
     icon: LockSimpleIcon,
   },
 ] as const;
-
-type MessagePolicy = (typeof MESSAGE_POLICIES)[number]["value"];
 
 function MessagePolicyOption({
   value,
@@ -83,10 +85,8 @@ function MessagePolicyOption({
 }
 
 export function ChatSettings() {
-  const [sound, setSound] = useState(true);
-  const [enterToSend, setEnterToSend] = useState(true);
-  const [readReceipts, setReadReceipts] = useState(true);
-  const [policy, setPolicy] = useState<MessagePolicy>("placement");
+  const { prefs, ready, role, patch } = useUserPrefs();
+  const messagePolicy = canSetMessagePolicy(role);
 
   return (
     <SettingsPane>
@@ -95,52 +95,58 @@ export function ChatSettings() {
           <SettingsSwitchField
             id="chat-sound"
             label="Message sound"
-            checked={sound}
-            onCheckedChange={setSound}
+            checked={prefs.chatSound}
+            disabled={!ready}
+            onCheckedChange={(checked) => patch({ chatSound: checked })}
           />
           <SettingsSwitchField
             id="chat-enter"
             label="Enter to send"
             description="Shift + Enter adds a line."
-            checked={enterToSend}
-            onCheckedChange={setEnterToSend}
+            checked={prefs.enterToSend}
+            disabled={!ready}
+            onCheckedChange={(checked) => patch({ enterToSend: checked })}
           />
           <SettingsSwitchField
             id="chat-receipts"
             label="Read receipts"
-            checked={readReceipts}
-            onCheckedChange={setReadReceipts}
+            checked={prefs.readReceipts}
+            disabled={!ready}
+            onCheckedChange={(checked) => patch({ readReceipts: checked })}
           />
         </SettingsList>
       </SettingsSection>
 
-      <SettingsSection
-        title="Who can message you"
-        caption="Coordinators can always reach you."
-        flush
-      >
-        <RadioGroup
-          value={policy}
-          onValueChange={(value) => {
-            if (MESSAGE_POLICIES.some((item) => item.value === value)) {
-              setPolicy(value as MessagePolicy);
-            }
-          }}
-          className="gap-0"
+      {messagePolicy ? (
+        <SettingsSection
+          title="Who can message you"
+          caption="Coordinators can always reach you."
+          flush
         >
-          <SettingsList>
-            {MESSAGE_POLICIES.map((item) => (
-              <MessagePolicyOption
-                key={item.value}
-                value={item.value}
-                title={item.title}
-                icon={item.icon}
-                selected={policy === item.value}
-              />
-            ))}
-          </SettingsList>
-        </RadioGroup>
-      </SettingsSection>
+          <RadioGroup
+            value={prefs.messagePolicy}
+            disabled={!ready}
+            onValueChange={(value) => {
+              if (MESSAGE_POLICIES.some((item) => item.value === value)) {
+                patch({ messagePolicy: value as MessagePolicy });
+              }
+            }}
+            className="gap-0"
+          >
+            <SettingsList>
+              {MESSAGE_POLICIES.map((item) => (
+                <MessagePolicyOption
+                  key={item.value}
+                  value={item.value}
+                  title={item.title}
+                  icon={item.icon}
+                  selected={prefs.messagePolicy === item.value}
+                />
+              ))}
+            </SettingsList>
+          </RadioGroup>
+        </SettingsSection>
+      ) : null}
     </SettingsPane>
   );
 }
