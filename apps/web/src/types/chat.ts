@@ -8,6 +8,7 @@ export type ChatAttachment = {
 export type ChatReaction = {
   emoji: string;
   authors: string[];
+  mine?: boolean;
 };
 
 export type ChatReplyRef = {
@@ -22,6 +23,7 @@ export type ChatMessage = {
   avatar: string;
   body: string;
   sentAt: string;
+  isOwn?: boolean;
   day: string;
   replyTo?: ChatReplyRef;
   reactions?: ChatReaction[];

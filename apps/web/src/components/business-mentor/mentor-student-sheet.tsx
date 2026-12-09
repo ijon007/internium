@@ -139,7 +139,7 @@ export function MentorStudentSheet({
                       variant="ghost"
                       size="sm"
                       className={PRESS}
-                      onClick={() => onMessage(teacher.name)}
+                      onClick={() => onMessage(teacher.email)}
                     >
                       <ChatCircleIcon weight={ICON_WEIGHT} />
                       Message
@@ -282,7 +282,7 @@ export function MentorStudentSheet({
           <Button variant="ghost" className={PRESS} onClick={onClose}>
             Close
           </Button>
-          <Button className={PRESS} onClick={() => onMessage(student.name)}>
+          <Button className={PRESS} onClick={() => onMessage(student.email)}>
             <ChatCircleIcon weight={ICON_WEIGHT} />
             Message student
           </Button>

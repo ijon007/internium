@@ -23,8 +23,9 @@ import {
 import { NoStudents } from "@/components/business-mentor/mentor-attendance";
 import { StatusBadge, statusVars } from "@/components/status-badge";
 import { entryFor } from "@/constants/business-mentor";
-import { CHAT_PATH, MOCK_CONVERSATIONS } from "@/constants/chat";
+import { CHAT_PATH } from "@/constants/chat";
 import { ICON_WEIGHT } from "@/constants/navigation";
+import { useChatUnread } from "@/hooks/use-chat";
 import { useMentorWorkspace } from "@/hooks/use-mentor-workspace";
 import { cn } from "@/lib/utils";
 import { getRoleHref } from "@/utils/navigation";
@@ -32,9 +33,9 @@ import { getRoleHref } from "@/utils/navigation";
 const STUDENTS_HREF = getRoleHref("business-mentor", "students");
 const ATTENDANCE_HREF = getRoleHref("business-mentor", "attendance");
 const CHAT_HREF = getRoleHref("business-mentor", CHAT_PATH);
-const unread = MOCK_CONVERSATIONS.reduce((n, c) => n + (c.unreadCount ?? 0), 0);
 
 export function MentorDashboard() {
+  const unread = useChatUnread()?.messages ?? 0;
   const data = useMentorWorkspace();
   const { markPresent, askAbsent, dialog } = useMarkAttendance();
   const students = data?.students ?? [];

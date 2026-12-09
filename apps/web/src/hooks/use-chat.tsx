@@ -1,88 +1,172 @@
 "use client";
 
+import { useAuth } from "@clerk/nextjs";
+import { api } from "@internium/backend/convex/_generated/api";
 import {
-  createContext,
-  type ReactNode,
-  use,
-  useCallback,
-  useMemo,
-  useState,
-} from "react";
-import { MOCK_CONVERSATIONS } from "@/constants/chat";
-import { MOCK_USER } from "@/constants/user";
-import type {
-  ChatAttachment,
-  ChatMessage,
-  ChatReplyRef,
-  Conversation,
-} from "@/types/chat";
+  useConvexAuth,
+  useMutation,
+  usePaginatedQuery,
+  useQuery,
+} from "convex/react";
+import type { FunctionArgs } from "convex/server";
+import { ConvexError } from "convex/values";
+import { createContext, type ReactNode, use, useState } from "react";
+import { toast } from "sonner";
+import type { ChatMessage, ChatReplyRef, Conversation } from "@/types/chat";
 
-type SendPayload = {
-  body: string;
-  replyTo?: ChatReplyRef;
-  attachments?: ChatAttachment[];
-};
+type ThreadId = FunctionArgs<typeof api.chat.messages>["threadId"];
+type MessageId = FunctionArgs<typeof api.chat.changeMessage>["id"];
+type Change = FunctionArgs<typeof api.chat.changeMessage>["change"];
+type SendPayload = { body: string; replyTo?: ChatReplyRef };
+const ChatContext = createContext<ReturnType<typeof useChatState> | null>(null);
+const time = new Intl.DateTimeFormat(undefined, {
+  hour: "2-digit",
+  minute: "2-digit",
+});
+const day = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
-type ChatContextValue = {
-  conversations: Conversation[];
-  activeId: string | null;
-  activeConversation: Conversation | undefined;
-  replyTarget: ChatReplyRef | null;
-  editingMessageId: string | null;
-  forwardMessageId: string | null;
-  peerTyping: boolean;
-  setActiveId: (id: string | null) => void;
-  setReplyTarget: (target: ChatReplyRef | null) => void;
-  setEditingMessageId: (id: string | null) => void;
-  setForwardMessageId: (id: string | null) => void;
-  setPeerTyping: (typing: boolean) => void;
-  togglePin: (conversationId: string) => void;
-  markAsRead: (conversationId: string) => void;
-  sendMessage: (conversationId: string, payload: SendPayload) => void;
-  editMessage: (
-    conversationId: string,
-    messageId: string,
-    body: string,
-  ) => void;
-  softDeleteMessage: (conversationId: string, messageId: string) => void;
-  toggleReaction: (
-    conversationId: string,
-    messageId: string,
-    emoji: string,
-  ) => void;
-  togglePinMessage: (conversationId: string, messageId: string) => void;
-  forwardMessage: (
-    fromConversationId: string,
-    messageId: string,
-    toConversationId: string,
-  ) => void;
-  findMessage: (
-    conversationId: string,
-    messageId: string,
-  ) => ChatMessage | undefined;
-};
-
-const ChatContext = createContext<ChatContextValue | null>(null);
-
-function nowTime() {
-  const d = new Date();
-  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+export function chatError(error: unknown) {
+  toast.error(
+    error instanceof ConvexError && typeof error.data === "string"
+      ? error.data
+      : "Could not complete the chat action. Try again.",
+  );
 }
 
-function previewBody(message: ChatMessage) {
-  if (message.deletedAt) return "Message deleted";
-  if (message.attachments?.length && !message.body.trim()) {
-    return message.attachments[0]?.name ?? "Attachment";
+function useChatReady() {
+  const { isSignedIn } = useAuth();
+  const { isAuthenticated } = useConvexAuth();
+  return isSignedIn && isAuthenticated;
+}
+
+export function useChatUnread() {
+  const ready = useChatReady();
+  return useQuery(api.chat.unread, ready ? {} : "skip");
+}
+function useChatState(initialActiveId: string | null) {
+  const ready = useChatReady();
+  const inbox = useQuery(api.chat.inbox, ready ? {} : "skip");
+  const [activeId, setThread] = useState(initialActiveId);
+  const [replyTarget, setReplyTarget] = useState<ChatReplyRef | null>(null);
+  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+  const [forwardMessageId, setForwardMessageId] = useState<string | null>(null);
+  const thread = inbox?.threads.find((item) => item.id === activeId);
+  const history = usePaginatedQuery(
+    api.chat.messages,
+    ready && thread ? { threadId: thread.id } : "skip",
+    { initialNumItems: 50 },
+  );
+  const send = useMutation(api.chat.send);
+  const edit = useMutation(api.chat.changeMessage);
+  const pin = useMutation(api.chat.pin);
+  const read = useMutation(api.chat.markRead);
+  const forward = useMutation(api.chat.forward);
+  const messages: ChatMessage[] = [...history.results].reverse().map((row) => ({
+    id: row._id,
+    author: row.author?.name ?? "Unknown user",
+    avatar: row.author?.avatar ?? "",
+    body: row.body,
+    sentAt: time.format(row._creationTime),
+    day: day.format(row._creationTime),
+    isOwn: row.authorId === inbox?.viewer?.id,
+    replyTo: row.reply,
+    pinned: row.pinned,
+    editedAt: row.editedAt ? time.format(row.editedAt) : undefined,
+    deletedAt: row.deletedAt ? time.format(row.deletedAt) : undefined,
+    reactions: row.reactions,
+    forwardedFrom: row.forwardedFrom,
+  }));
+  const conversations: Conversation[] = (inbox?.threads ?? []).map((item) => ({
+    id: item.id,
+    name: item.peer.name,
+    avatar: item.peer.avatar,
+    lastMessage: item.lastMessage,
+    lastMessageAt: item.lastMessageId ? time.format(item.updatedAt) : "",
+    unreadCount: item.unreadCount,
+    firstUnreadMessageId: item.firstUnreadMessageId ?? null,
+    pinned: item.pinned,
+    presence: "offline",
+    lastSeenAt: "",
+    messages: item.id === activeId ? messages : [],
+  }));
+
+  function setActiveId(id: string | null) {
+    if (id === activeId) return;
+    setThread(id);
+    setReplyTarget(null);
+    setEditingMessageId(null);
+    setForwardMessageId(null);
   }
-  return message.body;
-}
 
-function patchConversation(
-  prev: Conversation[],
-  id: string,
-  patch: (c: Conversation) => Conversation,
-) {
-  return prev.map((c) => (c.id === id ? patch(c) : c));
+  function change(conversationId: string, id: string, change: Change) {
+    return edit({
+      threadId: conversationId as ThreadId,
+      id: id as MessageId,
+      change,
+    });
+  }
+
+  return {
+    conversations,
+    activeId,
+    activeConversation: conversations.find((item) => item.id === activeId),
+    activeLastMessageId: thread?.lastMessageId,
+    loadOlder:
+      history.status === "CanLoadMore" ? () => history.loadMore(50) : undefined,
+    replyTarget,
+    editingMessageId,
+    forwardMessageId,
+    setActiveId,
+    setReplyTarget,
+    setEditingMessageId,
+    setForwardMessageId,
+    togglePin: (id: string) =>
+      void pin({ threadId: id as ThreadId }).catch(chatError),
+    markAsRead: (id: string, through?: string) => {
+      const last =
+        through ?? inbox?.threads.find((item) => item.id === id)?.lastMessageId;
+      if (last)
+        void read({
+          threadId: id as ThreadId,
+          through: last as MessageId,
+        }).catch(chatError);
+    },
+    sendMessage: async (id: string, payload: SendPayload) => {
+      try {
+        await send({
+          threadId: id as ThreadId,
+          body: payload.body,
+          replyId: payload.replyTo?.id as MessageId | undefined,
+        });
+        setReplyTarget(null);
+        return true;
+      } catch (error) {
+        chatError(error);
+        return false;
+      }
+    },
+    editMessage: (thread: string, id: string, body: string) =>
+      void change(thread, id, { kind: "edit", body }).then(
+        () => setEditingMessageId(null),
+        chatError,
+      ),
+    softDeleteMessage: (thread: string, id: string) =>
+      void change(thread, id, { kind: "delete" }).catch(chatError),
+    toggleReaction: (thread: string, id: string, emoji: string) =>
+      void change(thread, id, { kind: "reaction", emoji }).catch(chatError),
+    togglePinMessage: (thread: string, id: string) =>
+      void change(thread, id, { kind: "pin" }).catch(chatError),
+    forwardMessage: (from: string, id: string, to: string) =>
+      void forward({
+        from: from as ThreadId,
+        to: to as ThreadId,
+        id: id as MessageId,
+      }).then(() => setForwardMessageId(null), chatError),
+    findMessage: (thread: string, id: string) =>
+      thread === activeId
+        ? messages.find((message) => message.id === id)
+        : undefined,
+  };
 }
 
 export function ChatProvider({
@@ -92,264 +176,12 @@ export function ChatProvider({
   children: ReactNode;
   initialActiveId?: string | null;
 }) {
-  const [conversations, setConversations] =
-    useState<Conversation[]>(MOCK_CONVERSATIONS);
-  const [activeId, setActiveId] = useState<string | null>(initialActiveId);
-  const [replyTarget, setReplyTarget] = useState<ChatReplyRef | null>(null);
-  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
-  const [forwardMessageId, setForwardMessageId] = useState<string | null>(null);
-  const [peerTyping, setPeerTyping] = useState(false);
-
-  const activeConversation = useMemo(
-    () => conversations.find((c) => c.id === activeId),
-    [conversations, activeId],
-  );
-
-  const findMessage = useCallback(
-    (conversationId: string, messageId: string) =>
-      conversations
-        .find((c) => c.id === conversationId)
-        ?.messages.find((m) => m.id === messageId),
-    [conversations],
-  );
-
-  const togglePin = useCallback((conversationId: string) => {
-    setConversations((prev) =>
-      patchConversation(prev, conversationId, (c) => ({
-        ...c,
-        pinned: !c.pinned,
-      })),
-    );
-  }, []);
-
-  const markAsRead = useCallback((conversationId: string) => {
-    setConversations((prev) =>
-      patchConversation(prev, conversationId, (c) => ({
-        ...c,
-        unreadCount: 0,
-        firstUnreadMessageId: null,
-      })),
-    );
-  }, []);
-
-  const sendMessage = useCallback(
-    (conversationId: string, payload: SendPayload) => {
-      const body = payload.body.trim();
-      if (!body && !payload.attachments?.length) return;
-
-      const message: ChatMessage = {
-        id: `${conversationId}-${Date.now()}`,
-        author: MOCK_USER.name,
-        avatar: MOCK_USER.avatar,
-        body,
-        sentAt: nowTime(),
-        day: "Today",
-        replyTo: payload.replyTo,
-        attachments: payload.attachments,
-      };
-
-      setConversations((prev) =>
-        patchConversation(prev, conversationId, (c) => ({
-          ...c,
-          lastMessage: previewBody(message),
-          lastMessageAt: message.sentAt,
-          unreadCount: 0,
-          firstUnreadMessageId: null,
-          messages: [...c.messages, message],
-        })),
-      );
-      setReplyTarget(null);
-    },
-    [],
-  );
-
-  const editMessage = useCallback(
-    (conversationId: string, messageId: string, body: string) => {
-      const trimmed = body.trim();
-      if (!trimmed) return;
-      setConversations((prev) =>
-        patchConversation(prev, conversationId, (c) => {
-          const messages = c.messages.map((m) =>
-            m.id === messageId && !m.deletedAt
-              ? { ...m, body: trimmed, editedAt: nowTime() }
-              : m,
-          );
-          const last = messages[messages.length - 1];
-          return {
-            ...c,
-            messages,
-            lastMessage: last ? previewBody(last) : c.lastMessage,
-          };
-        }),
-      );
-      setEditingMessageId(null);
-    },
-    [],
-  );
-
-  const softDeleteMessage = useCallback(
-    (conversationId: string, messageId: string) => {
-      setConversations((prev) =>
-        patchConversation(prev, conversationId, (c) => {
-          const messages = c.messages.map((m) =>
-            m.id === messageId
-              ? {
-                  ...m,
-                  deletedAt: nowTime(),
-                  body: "",
-                  attachments: undefined,
-                  reactions: undefined,
-                  pinned: false,
-                }
-              : m,
-          );
-          const last = messages[messages.length - 1];
-          return {
-            ...c,
-            messages,
-            lastMessage: last ? previewBody(last) : c.lastMessage,
-          };
-        }),
-      );
-    },
-    [],
-  );
-
-  const toggleReaction = useCallback(
-    (conversationId: string, messageId: string, emoji: string) => {
-      const me = MOCK_USER.name;
-      setConversations((prev) =>
-        patchConversation(prev, conversationId, (c) => ({
-          ...c,
-          messages: c.messages.map((m) => {
-            if (m.id !== messageId || m.deletedAt) return m;
-            const reactions = [...(m.reactions ?? [])];
-            const idx = reactions.findIndex((r) => r.emoji === emoji);
-            if (idx === -1) {
-              reactions.push({ emoji, authors: [me] });
-            } else {
-              const authors = reactions[idx].authors;
-              const hasMe = authors.includes(me);
-              if (hasMe) {
-                const next = authors.filter((a) => a !== me);
-                if (next.length === 0) reactions.splice(idx, 1);
-                else reactions[idx] = { emoji, authors: next };
-              } else {
-                reactions[idx] = { emoji, authors: [...authors, me] };
-              }
-            }
-            return { ...m, reactions };
-          }),
-        })),
-      );
-    },
-    [],
-  );
-
-  const togglePinMessage = useCallback(
-    (conversationId: string, messageId: string) => {
-      setConversations((prev) =>
-        patchConversation(prev, conversationId, (c) => ({
-          ...c,
-          messages: c.messages.map((m) =>
-            m.id === messageId && !m.deletedAt
-              ? { ...m, pinned: !m.pinned }
-              : m,
-          ),
-        })),
-      );
-    },
-    [],
-  );
-
-  const forwardMessage = useCallback(
-    (
-      fromConversationId: string,
-      messageId: string,
-      toConversationId: string,
-    ) => {
-      const source = conversations
-        .find((c) => c.id === fromConversationId)
-        ?.messages.find((m) => m.id === messageId);
-      if (!source || source.deletedAt) return;
-
-      const fromName =
-        conversations.find((c) => c.id === fromConversationId)?.name ??
-        source.author;
-
-      const message: ChatMessage = {
-        id: `${toConversationId}-fwd-${Date.now()}`,
-        author: MOCK_USER.name,
-        avatar: MOCK_USER.avatar,
-        body: source.body,
-        sentAt: nowTime(),
-        day: "Today",
-        attachments: source.attachments,
-        forwardedFrom: fromName,
-      };
-
-      setConversations((prev) =>
-        patchConversation(prev, toConversationId, (c) => ({
-          ...c,
-          lastMessage: previewBody(message),
-          lastMessageAt: message.sentAt,
-          messages: [...c.messages, message],
-        })),
-      );
-      setForwardMessageId(null);
-    },
-    [conversations],
-  );
-
-  const value = useMemo<ChatContextValue>(
-    () => ({
-      conversations,
-      activeId,
-      activeConversation,
-      replyTarget,
-      editingMessageId,
-      forwardMessageId,
-      peerTyping,
-      setActiveId,
-      setReplyTarget,
-      setEditingMessageId,
-      setForwardMessageId,
-      setPeerTyping,
-      togglePin,
-      markAsRead,
-      sendMessage,
-      editMessage,
-      softDeleteMessage,
-      toggleReaction,
-      togglePinMessage,
-      forwardMessage,
-      findMessage,
-    }),
-    [
-      conversations,
-      activeId,
-      activeConversation,
-      replyTarget,
-      editingMessageId,
-      forwardMessageId,
-      peerTyping,
-      togglePin,
-      markAsRead,
-      sendMessage,
-      editMessage,
-      softDeleteMessage,
-      toggleReaction,
-      togglePinMessage,
-      forwardMessage,
-      findMessage,
-    ],
-  );
-
+  const value = useChatState(initialActiveId);
   return <ChatContext value={value}>{children}</ChatContext>;
 }
 
 export function useChat() {
-  const ctx = use(ChatContext);
-  if (!ctx) throw new Error("useChat must be used within ChatProvider");
-  return ctx;
+  const value = use(ChatContext);
+  if (!value) throw new Error("useChat must be used within ChatProvider");
+  return value;
 }

@@ -21,7 +21,6 @@ import {
 } from "@phosphor-icons/react";
 import { useMutation } from "convex/react";
 import type { FunctionArgs } from "convex/server";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -35,7 +34,6 @@ import {
 import { AddAbsenceDialog } from "@/components/teacher/add-absence-dialog";
 import { ReviewSheet } from "@/components/teacher/review-sheet";
 import { StudentSheet } from "@/components/teacher/student-sheet";
-import { CHAT_PATH } from "@/constants/chat";
 import { ICON_WEIGHT } from "@/constants/navigation";
 import {
   ABSENCE_THRESHOLD,
@@ -45,20 +43,16 @@ import {
   type TeacherStudent,
 } from "@/constants/teacher";
 import { useRetained } from "@/hooks/use-retained";
+import { useStartChat } from "@/hooks/use-start-chat";
 import { useTeacherWorkspace } from "@/hooks/use-teacher-workspace";
 import { teacherError } from "@/lib/teacher-error";
 import { cn } from "@/lib/utils";
-import { getRoleHref } from "@/utils/navigation";
 
 type AbsenceFilter = "all" | "some" | "above";
 
 /** Messaging hands off to Chat; the conversation itself lives there. */
-export function useMessage() {
-  const router = useRouter();
-  return (name: string) => {
-    toast(`Opening chat with ${name}`);
-    router.push(getRoleHref("teacher", CHAT_PATH));
-  };
+function useMessage() {
+  return useStartChat("teacher");
 }
 
 export function TeacherStudents() {
@@ -259,13 +253,13 @@ export function TeacherStudents() {
                       Add absence
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={() => message(s.name)}>
+                    <DropdownMenuItem onClick={() => message(s.email)}>
                       <ChatCircleIcon weight={ICON_WEIGHT} />
                       Message student
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       disabled={!s.mentor}
-                      onClick={() => s.mentor && message(s.mentor.name)}
+                      onClick={() => s.mentor && message(s.mentor.email)}
                     >
                       <BriefcaseIcon weight={ICON_WEIGHT} />
                       Message business mentor

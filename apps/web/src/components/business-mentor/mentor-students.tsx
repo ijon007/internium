@@ -126,12 +126,14 @@ export function MentorStudents() {
                       Open
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={() => message(s.name)}>
+                    <DropdownMenuItem onClick={() => message(s.email)}>
                       <ChatCircleIcon weight={ICON_WEIGHT} />
                       Message student
                     </DropdownMenuItem>
                     {teacherName ? (
-                      <DropdownMenuItem onClick={() => message(teacherName)}>
+                      <DropdownMenuItem
+                        onClick={() => message(s.teacher?.email ?? "")}
+                      >
                         <ChalkboardTeacherIcon weight={ICON_WEIGHT} />
                         Message teacher
                       </DropdownMenuItem>

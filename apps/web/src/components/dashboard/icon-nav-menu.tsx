@@ -8,6 +8,7 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ICON_WEIGHT } from "@/constants/navigation";
+import { useChatUnread } from "@/hooks/use-chat";
 import { useCurrentRole } from "@/hooks/use-current-role";
 import type { NavItem } from "@/types/navigation";
 import { getRoleHref, isActivePath } from "@/utils/navigation";
@@ -19,6 +20,7 @@ type IconNavMenuProps = {
 export function IconNavMenu({ items }: IconNavMenuProps) {
   const pathname = usePathname();
   const role = useCurrentRole();
+  const unread = useChatUnread()?.conversations ?? 0;
 
   return (
     <SidebarMenu>
@@ -33,6 +35,12 @@ export function IconNavMenu({ items }: IconNavMenuProps) {
             >
               <Icon weight={ICON_WEIGHT} />
               <span>{title}</span>
+              {path === "chat" && unread > 0 && (
+                <span className="ml-auto text-xs tabular-nums">
+                  {unread}
+                  <span className="sr-only"> unread conversations</span>
+                </span>
+              )}
             </SidebarMenuButton>
           </SidebarMenuItem>
         );

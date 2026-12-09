@@ -123,7 +123,7 @@ export function StudentSheet({
                       className={PRESS}
                       onClick={() => {
                         const mentor = student.mentor;
-                        if (mentor) onMessage(mentor.name);
+                        if (mentor) onMessage(mentor.email);
                       }}
                     >
                       <ChatCircleIcon weight={ICON_WEIGHT} />
@@ -277,7 +277,7 @@ export function StudentSheet({
           <Button variant="ghost" className={PRESS} onClick={onClose}>
             Close
           </Button>
-          <Button className={PRESS} onClick={() => onMessage(student.name)}>
+          <Button className={PRESS} onClick={() => onMessage(student.email)}>
             <ChatCircleIcon weight={ICON_WEIGHT} />
             Message student
           </Button>
