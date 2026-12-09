@@ -9,12 +9,9 @@ import {
 } from "@internium/ui/components/dropdown-menu";
 import { Textarea } from "@internium/ui/components/textarea";
 import {
-  FilePdfIcon,
-  MicrosoftExcelLogoIcon,
   PaperPlaneRightIcon,
   PlusIcon,
   SmileyIcon,
-  XIcon,
 } from "@phosphor-icons/react";
 import { type FormEvent, type KeyboardEvent, useEffect, useState } from "react";
 import { ReplyQuote } from "@/components/chat/reply-quote";
@@ -23,52 +20,33 @@ import { ICON_WEIGHT } from "@/constants/navigation";
 import { useChat } from "@/hooks/use-chat";
 import { useUserPrefs } from "@/hooks/use-user-prefs";
 import { cn } from "@/lib/utils";
-import type { ChatAttachment, ChatReplyRef } from "@/types/chat";
+import type { ChatReplyRef } from "@/types/chat";
 
 type ChatComposerProps = {
   conversationId: string;
   name: string;
 };
 
-const MOCK_FILES: ChatAttachment[] = [
-  {
-    id: "mock-pdf",
-    name: "Weekly-report.pdf",
-    kind: "pdf",
-    sizeLabel: "312 KB",
-  },
-  {
-    id: "mock-sheet",
-    name: "Attendance.xlsx",
-    kind: "sheet",
-    sizeLabel: "48 KB",
-  },
-];
-
 export function ChatComposer({ conversationId, name }: ChatComposerProps) {
   const { replyTarget, setReplyTarget, sendMessage } = useChat();
   const { prefs } = useUserPrefs();
   const shownReply = useExitingReply(replyTarget);
   const [draft, setDraft] = useState("");
-  const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
-  const canSend = draft.trim().length > 0 || attachments.length > 0;
+  const [sending, setSending] = useState(false);
+  const canSend = draft.trim().length > 0 && !sending;
 
   const submit = () => {
     if (!canSend) return;
-    sendMessage(conversationId, {
+    setSending(true);
+    void sendMessage(conversationId, {
       body: draft,
       replyTo: replyTarget ?? undefined,
-      attachments: attachments.length
-        ? attachments.map((a) => ({
-            ...a,
-            id: `${a.id}-${Date.now()}`,
-          }))
-        : undefined,
-    });
-    setDraft("");
-    setAttachments([]);
+    })
+      .then((sent) => {
+        if (sent) setDraft("");
+      })
+      .finally(() => setSending(false));
   };
-
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     submit();
@@ -80,42 +58,12 @@ export function ChatComposer({ conversationId, name }: ChatComposerProps) {
     submit();
   };
 
-  const addAttachment = (file: ChatAttachment) => {
-    setAttachments((prev) =>
-      prev.some((a) => a.name === file.name) ? prev : [...prev, file],
-    );
-  };
-
   const insertEmoji = (emoji: string) => {
     setDraft((prev) => `${prev}${emoji}`);
   };
 
   return (
     <form className="p-3" onSubmit={onSubmit}>
-      {attachments.length > 0 ? (
-        <ul className="mb-2 flex flex-wrap gap-1.5">
-          {attachments.map((file) => (
-            <li
-              key={file.name}
-              className="inline-flex items-center gap-1.5 rounded-md border bg-muted/40 px-2 py-1 text-xs"
-            >
-              <span className="truncate">{file.name}</span>
-              <button
-                type="button"
-                aria-label={`Remove ${file.name}`}
-                className="cursor-pointer text-muted-foreground transition-colors duration-150 ease-out-strong hover:text-foreground"
-                onClick={() =>
-                  setAttachments((prev) =>
-                    prev.filter((a) => a.name !== file.name),
-                  )
-                }
-              >
-                <XIcon className="size-3" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
       <div className="rounded-lg border border-input bg-background transition-[box-shadow,border-color] duration-150 ease-out-strong focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30">
         <div
           className={cn(
@@ -153,36 +101,16 @@ export function ChatComposer({ conversationId, name }: ChatComposerProps) {
         />
         <div className="flex items-center justify-between px-1.5 pb-1.5">
           <div className="flex items-center gap-0.5">
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    type="button"
-                    size="icon-lg"
-                    variant="ghost"
-                    aria-label="Attach file"
-                  />
-                }
-              >
-                <PlusIcon weight="bold" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start">
-                {MOCK_FILES.map((file) => (
-                  <DropdownMenuItem
-                    key={file.id}
-                    className="cursor-pointer"
-                    onClick={() => addAttachment(file)}
-                  >
-                    {file.kind === "pdf" ? (
-                      <FilePdfIcon weight={ICON_WEIGHT} />
-                    ) : (
-                      <MicrosoftExcelLogoIcon weight={ICON_WEIGHT} />
-                    )}
-                    {file.name}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <Button
+              type="button"
+              size="icon-lg"
+              variant="ghost"
+              disabled
+              aria-label="File attachments are unavailable"
+              title="File attachments are unavailable"
+            >
+              <PlusIcon weight="bold" />
+            </Button>
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={

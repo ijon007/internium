@@ -31,7 +31,9 @@ export function ForwardMessageDialog({
     ? findMessage(fromConversationId, forwardMessageId)
     : undefined;
 
-  const targets = conversations.filter((c) => c.id !== fromConversationId);
+  const targets = conversations.filter(
+    (c) => c.id !== fromConversationId && c.lastMessageAt,
+  );
 
   return (
     <Dialog

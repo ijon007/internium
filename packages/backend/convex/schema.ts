@@ -175,6 +175,36 @@ export default defineSchema({
     recordedBy: v.id("users"),
     absenceId: v.optional(v.id("coordinatorAbsences")),
   }).index("by_student_week", ["studentEmail", "week"]),
+  chatThreads: defineTable({
+    key: v.string(),
+    starter: v.id("users"),
+    recipient: v.id("users"),
+    lastMessageId: v.optional(v.id("chatMessages")),
+    updatedAt: v.number(),
+  }).index("by_key", ["key"]),
+  chatMembers: defineTable({
+    threadId: v.id("chatThreads"),
+    userId: v.id("users"),
+    pinned: v.boolean(),
+    unreadCount: v.number(),
+    opened: v.optional(v.boolean()),
+    firstUnreadMessageId: v.optional(v.id("chatMessages")),
+  })
+    .index("by_user", ["userId"])
+    .index("by_thread_user", ["threadId", "userId"]),
+  chatMessages: defineTable({
+    threadId: v.id("chatThreads"),
+    authorId: v.id("users"),
+    body: v.string(),
+    replyId: v.optional(v.id("chatMessages")),
+    editedAt: v.optional(v.number()),
+    deletedAt: v.optional(v.number()),
+    pinned: v.optional(v.boolean()),
+    forwardedFrom: v.optional(v.string()),
+    reactions: v.optional(
+      v.array(v.object({ emoji: v.string(), userIds: v.array(v.id("users")) })),
+    ),
+  }).index("by_thread", ["threadId"]),
   schoolSettings: defineTable({
     name: v.string(),
     timezone: v.string(),

@@ -18,9 +18,10 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { AdminPage, formatDate, SURFACE } from "@/components/admin/admin-table";
 import { StatusBadge, statusVars } from "@/components/status-badge";
-import { CHAT_PATH, MOCK_CONVERSATIONS } from "@/constants/chat";
+import { CHAT_PATH } from "@/constants/chat";
 import { ICON_WEIGHT } from "@/constants/navigation";
 import { ABSENCE_THRESHOLD, reviewQueue } from "@/constants/teacher";
+import { useChatUnread } from "@/hooks/use-chat";
 import { useTeacherWorkspace } from "@/hooks/use-teacher-workspace";
 import { cn } from "@/lib/utils";
 import { getRoleHref } from "@/utils/navigation";
@@ -28,7 +29,6 @@ import { getRoleHref } from "@/utils/navigation";
 const STUDENTS_HREF = getRoleHref("teacher", "students");
 const DOCS_HREF = getRoleHref("teacher", "documents");
 const CHAT_HREF = getRoleHref("teacher", CHAT_PATH);
-const unread = MOCK_CONVERSATIONS.reduce((n, c) => n + (c.unreadCount ?? 0), 0);
 
 function ListCard({
   title,
@@ -83,6 +83,7 @@ function RowArrow() {
 }
 
 export function TeacherDashboard() {
+  const unread = useChatUnread()?.messages ?? 0;
   const { students } = useTeacherWorkspace();
   const queue = reviewQueue(students);
   const aboveThreshold = students.filter(

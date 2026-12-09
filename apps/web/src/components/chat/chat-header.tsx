@@ -37,7 +37,9 @@ export function ChatHeader({
       ? "Online"
       : presence === "away"
         ? "Away"
-        : `Last seen ${lastSeenAt}`;
+        : lastSeenAt
+          ? `Last seen ${lastSeenAt}`
+          : "";
 
   const closeSearch = () => {
     setSearchOpen(false);

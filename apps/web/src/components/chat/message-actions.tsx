@@ -32,7 +32,6 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 import { ReactionPicker } from "@/components/chat/reaction-picker";
 import { ICON_WEIGHT } from "@/constants/navigation";
-import { MOCK_USER } from "@/constants/user";
 import { useChat } from "@/hooks/use-chat";
 import type { ChatMessage } from "@/types/chat";
 
@@ -57,7 +56,7 @@ export function MessageActions({
   } = useChat();
   const [reactOpen, setReactOpen] = useState(false);
 
-  const isOwn = message.author === MOCK_USER.name;
+  const isOwn = Boolean(message.isOwn);
 
   const startReply = () => {
     setReplyTarget({

@@ -9,7 +9,6 @@ import {
 import { PlusIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { ReactionPicker } from "@/components/chat/reaction-picker";
-import { MOCK_USER } from "@/constants/user";
 import { useChat } from "@/hooks/use-chat";
 import { cn } from "@/lib/utils";
 import type { ChatMessage } from "@/types/chat";
@@ -37,7 +36,7 @@ export function MessageReactions({
   return (
     <div className="mt-1 flex flex-wrap items-center gap-1">
       {reactions.map((reaction) => {
-        const mine = reaction.authors.includes(MOCK_USER.name);
+        const mine = Boolean(reaction.mine);
         return (
           <button
             key={reaction.emoji}

@@ -15,7 +15,6 @@ import { ChatHeader } from "@/components/chat/chat-header";
 import { ForwardMessageDialog } from "@/components/chat/forward-message-dialog";
 import { MessageRow } from "@/components/chat/message-row";
 import { PinnedMessagesBar } from "@/components/chat/pinned-messages-bar";
-import { TypingIndicator } from "@/components/chat/typing-indicator";
 import { useChat } from "@/hooks/use-chat";
 import { cn } from "@/lib/utils";
 import type { ChatMessage } from "@/types/chat";
@@ -24,9 +23,9 @@ export function ChatView() {
   const {
     conversations,
     activeConversation,
-    peerTyping,
-    setPeerTyping,
+    activeLastMessageId,
     markAsRead,
+    loadOlder,
   } = useChat();
   const scrollerRef = useRef<HTMLDivElement>(null);
   const conversationsRef = useRef(conversations);
@@ -65,30 +64,38 @@ export function ChatView() {
   useEffect(() => {
     setSearchQuery("");
     setShowJump(false);
-    if (!activeId) {
-      setUnreadAnchorId(null);
-      setPeerTyping(false);
-      return;
-    }
     const opened = conversationsRef.current.find((c) => c.id === activeId);
     setUnreadAnchorId(opened?.firstUnreadMessageId ?? null);
-    markAsRead(activeId);
-    const start = window.setTimeout(() => setPeerTyping(true), 1800);
-    const stop = window.setTimeout(() => setPeerTyping(false), 4200);
-    return () => {
-      window.clearTimeout(start);
-      window.clearTimeout(stop);
-      setPeerTyping(false);
-    };
-  }, [activeId, markAsRead, setPeerTyping]);
+  }, [activeId]);
 
+  useEffect(() => {
+    function markVisible() {
+      const last = activeConversation?.messages.at(-1);
+      if (
+        activeId &&
+        activeLastMessageId &&
+        last?.id === activeLastMessageId &&
+        activeConversation?.unreadCount &&
+        document.visibilityState === "visible"
+      ) {
+        markAsRead(activeId, activeLastMessageId);
+      }
+    }
+    markVisible();
+    document.addEventListener("visibilitychange", markVisible);
+    return () => document.removeEventListener("visibilitychange", markVisible);
+  }, [activeId, activeConversation, activeLastMessageId, markAsRead]);
   useEffect(() => {
     const root = scrollerRef.current;
     if (!root) return;
     onScroll();
-    root.addEventListener("scroll", onScroll, { passive: true });
-    return () => root.removeEventListener("scroll", onScroll);
-  }, [onScroll]);
+    function scroll() {
+      onScroll();
+      if (root && root.scrollTop < 35) loadOlder?.();
+    }
+    root.addEventListener("scroll", scroll, { passive: true });
+    return () => root.removeEventListener("scroll", scroll);
+  }, [onScroll, loadOlder]);
 
   const filteredMessages = useMemo(() => {
     if (!activeConversation) return [];
@@ -135,7 +142,9 @@ export function ChatView() {
         <div className="py-3">
           {list.length === 0 ? (
             <p className="px-3 py-8 text-center text-muted-foreground text-xs">
-              No messages match “{searchQuery.trim()}”
+              {searching
+                ? `No messages match “${searchQuery.trim()}”`
+                : "Send a message to start the conversation."}
             </p>
           ) : (
             list.map((message, index) => {
@@ -171,7 +180,6 @@ export function ChatView() {
               );
             })
           )}
-          {peerTyping && !searching ? <TypingIndicator name={name} /> : null}
         </div>
       </div>
       {showJump && unreadAnchorId && !searching ? (
@@ -187,7 +195,7 @@ export function ChatView() {
         </div>
       ) : null}
       <div className="shrink-0">
-        <ChatComposer conversationId={id} name={name} />
+        <ChatComposer key={id} conversationId={id} name={name} />
       </div>
       <ForwardMessageDialog fromConversationId={id} />
     </div>
