@@ -3,8 +3,18 @@
 import { Combobox } from "@base-ui/react/combobox";
 import { api } from "@internium/backend/convex/_generated/api";
 import { Button } from "@internium/ui/components/button";
-import { popupMotion } from "@internium/ui/lib/popup-motion";
-import { MagnifyingGlassIcon, PlusIcon } from "@phosphor-icons/react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+} from "@internium/ui/components/dialog";
+import {
+  ArrowElbowDownLeftIcon,
+  MagnifyingGlassIcon,
+  PlusIcon,
+} from "@phosphor-icons/react";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -12,7 +22,6 @@ import { ChatAvatar } from "@/components/chat/chat-avatar";
 import { CONVERSATION_PARAM } from "@/constants/chat";
 import { ROLE_LABELS } from "@/constants/roles";
 import { chatError } from "@/hooks/use-chat";
-import { cn } from "@/lib/utils";
 
 export function NewChat() {
   const [open, setOpen] = useState(false);
@@ -39,89 +48,92 @@ export function NewChat() {
   };
 
   return (
-    <Combobox.Root
-      items={contacts ?? []}
-      open={open}
-      onOpenChange={setOpen}
-      value={null}
-      onValueChange={pick}
-      itemToStringLabel={(contact) => contact.name}
-      isItemEqualToValue={(a, b) => a.id === b.id}
-      autoHighlight
-    >
-      <Combobox.Trigger
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger
         render={
           <Button
             size="icon"
-            variant="default"
             aria-label="New chat"
             title="New chat"
             className="text-primary-foreground transition-transform duration-100 ease-out-strong active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100"
           />
         }
       >
-        <PlusIcon weight="bold" className="text-primary-foreground" />
-      </Combobox.Trigger>
-      <Combobox.Portal>
-        <Combobox.Positioner
-          side="bottom"
-          align="start"
-          sideOffset={6}
-          className="isolate z-50 outline-none"
+        <PlusIcon weight="bold" />
+      </DialogTrigger>
+      <DialogContent
+        showCloseButton={false}
+        className="top-[20%] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-md"
+      >
+        <DialogTitle className="sr-only">New chat</DialogTitle>
+        <DialogDescription className="sr-only">
+          Search for a person to start a conversation with.
+        </DialogDescription>
+        <Combobox.Root
+          inline
+          open={open}
+          onOpenChange={setOpen}
+          items={contacts ?? []}
+          value={null}
+          onValueChange={pick}
+          itemToStringLabel={(contact: Contact) => contact.name}
+          isItemEqualToValue={(a: Contact, b: Contact) => a.id === b.id}
+          autoHighlight
         >
-          <Combobox.Popup
-            className={cn(
-              "flex w-72 flex-col overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none",
-              popupMotion,
-            )}
-          >
-            <div className="border-b px-2.5 pt-2.5 pb-2">
-              <p className="mb-2 px-0.5 font-medium text-sm">New chat</p>
-              <div className="flex h-8 items-center gap-1.5 rounded-md border border-input bg-input/20 px-2 transition-colors duration-100 ease-out-strong focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30 dark:bg-input/30">
-                <MagnifyingGlassIcon
-                  className="size-3.5 shrink-0 text-muted-foreground"
-                  aria-hidden
-                />
-                <Combobox.Input
-                  aria-label="Search people"
-                  placeholder="Search people…"
-                  className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-                />
-              </div>
-            </div>
-            <Combobox.Status className="px-3 py-5 text-center text-muted-foreground text-xs empty:hidden">
-              {contacts === undefined ? "Loading people…" : null}
-            </Combobox.Status>
-            <Combobox.Empty className="px-3 py-5 text-center text-muted-foreground text-xs">
-              No people found.
+          <div className="flex items-center gap-2.5 border-b px-4">
+            <MagnifyingGlassIcon
+              weight="bold"
+              className="size-4 shrink-0 text-muted-foreground"
+              aria-hidden
+            />
+            <Combobox.Input
+              autoFocus
+              aria-label="Search people"
+              placeholder="Who do you want to message?"
+              className="h-12 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+            />
+          </div>
+          <Combobox.Status className="px-4 py-10 text-center text-muted-foreground text-xs empty:hidden">
+            {contacts === undefined ? "Loading people…" : null}
+          </Combobox.Status>
+          {contacts !== undefined ? (
+            <Combobox.Empty className="px-4 py-10 text-center text-muted-foreground text-xs empty:hidden">
+              No one matches that name.
             </Combobox.Empty>
-            <Combobox.List className="max-h-64 overflow-y-auto overscroll-contain p-1 outline-none data-empty:hidden">
-              {(contact: Contact) => (
-                <Combobox.Item
-                  key={contact.id}
-                  value={contact}
-                  disabled={opening}
-                  className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 outline-none select-none data-highlighted:bg-muted data-highlighted:text-foreground disabled:opacity-50"
-                >
-                  <ChatAvatar
-                    name={contact.name}
-                    src={contact.avatar}
-                    size="sm"
-                  />
-                  <span className="min-w-0 flex-1 truncate text-sm">
+          ) : null}
+          <Combobox.List className="max-h-80 scroll-py-1.5 overflow-y-auto overscroll-contain p-1.5 outline-none data-empty:hidden">
+            {(contact: Contact) => (
+              <Combobox.Item
+                key={contact.id}
+                value={contact}
+                disabled={opening}
+                className="group flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 outline-none transition-colors duration-100 ease-out-strong select-none data-disabled:opacity-50 data-highlighted:bg-muted motion-reduce:transition-none"
+              >
+                <ChatAvatar name={contact.name} src={contact.avatar} />
+                <div className="grid min-w-0 flex-1">
+                  <span className="truncate font-medium text-sm">
                     {contact.name}
                   </span>
                   {contact.role ? (
-                    <span className="shrink-0 text-[0.625rem] text-muted-foreground">
+                    <span className="truncate text-muted-foreground text-xs">
                       {ROLE_LABELS[contact.role]}
                     </span>
                   ) : null}
-                </Combobox.Item>
-              )}
-            </Combobox.List>
-          </Combobox.Popup>
-        </Combobox.Positioner>
-      </Combobox.Portal>
-    </Combobox.Root>
+                </div>
+                <ArrowElbowDownLeftIcon
+                  weight="bold"
+                  className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity duration-100 group-data-highlighted:opacity-100 motion-reduce:transition-none"
+                  aria-hidden
+                />
+              </Combobox.Item>
+            )}
+          </Combobox.List>
+        </Combobox.Root>
+        <div className="flex items-center justify-between border-t bg-muted/40 px-4 py-2 text-[0.625rem] text-muted-foreground">
+          <span>↑↓ to navigate</span>
+          <span>↵ to start chat · esc to close</span>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
