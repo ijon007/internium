@@ -12,6 +12,14 @@ import { getAccount } from "./users";
 
 type Context = QueryCtx | MutationCtx;
 
+const MAX_CHAT_FILE_BYTES = 10 * 1024 * 1024;
+const MAX_CHAT_FILES = 5;
+
+const attachmentInput = v.object({
+  storageId: v.id("_storage"),
+  name: v.string(),
+});
+
 async function account(ctx: Context) {
   const { user } = await getAccount(ctx);
   return user?.role && user.status !== "inactive" ? user : null;
@@ -205,7 +213,9 @@ async function summary(ctx: Context, membership: Doc<"chatMembers">) {
     unreadCount: membership.unreadCount,
     firstUnreadMessageId: membership.firstUnreadMessageId,
     lastMessageId: thread.lastMessageId,
-    lastMessage: last?.deletedAt ? "Message deleted" : (last?.body ?? ""),
+    lastMessage: last?.deletedAt
+      ? "Message deleted"
+      : last?.body || last?.attachments?.[0]?.name || "",
     updatedAt: thread.updatedAt,
   };
 }
@@ -274,13 +284,21 @@ export const messages = query({
         return {
           ...row,
           author: author ? profile(author) : null,
+          attachments: await Promise.all(
+            (row.attachments ?? []).map(async (file) => ({
+              ...file,
+              url: await ctx.storage.getUrl(file.storageId),
+            })),
+          ),
           reply: reply
             ? {
                 id: reply._id,
                 author: replyAuthor
                   ? profile(replyAuthor).name
                   : "Unknown user",
-                body: reply.deletedAt ? "Message deleted" : reply.body,
+                body: reply.deletedAt
+                  ? "Message deleted"
+                  : reply.body || reply.attachments?.[0]?.name || "Attachment",
               }
             : undefined,
           reactions: await Promise.all(
@@ -301,16 +319,65 @@ export const messages = query({
   },
 });
 
+async function storedAttachments(
+  ctx: MutationCtx,
+  files: { storageId: Id<"_storage">; name: string }[],
+) {
+  if (files.length > MAX_CHAT_FILES)
+    throw new ConvexError(`You can attach up to ${MAX_CHAT_FILES} files`);
+  const seen = new Set<string>();
+  return Promise.all(
+    files.map(async (file) => {
+      const name = file.name.trim();
+      if (!name || name.length > 200)
+        throw new ConvexError("Enter a file name of up to 200 characters");
+      if (seen.has(file.storageId))
+        throw new ConvexError("Duplicate attachment");
+      seen.add(file.storageId);
+      const blob = await ctx.db.system.get(file.storageId);
+      if (!blob) throw new ConvexError("Upload failed");
+      if (blob.size > MAX_CHAT_FILE_BYTES)
+        throw new ConvexError("That file is larger than 10 MB");
+      return {
+        storageId: file.storageId,
+        name,
+        contentType: blob.contentType ?? "",
+        bytes: blob.size,
+      };
+    }),
+  );
+}
+
+function preview(body: string, attachments: { name: string }[]) {
+  return (
+    body ||
+    (attachments.length === 1
+      ? attachments[0].name
+      : attachments.length
+        ? `${attachments.length} files`
+        : "")
+  );
+}
+
 async function addMessage(
   ctx: MutationCtx,
   thread: Doc<"chatThreads">,
   user: Doc<"users">,
   body: string,
-  extra: { replyId?: Id<"chatMessages">; forwardedFrom?: string } = {},
+  extra: {
+    replyId?: Id<"chatMessages">;
+    forwardedFrom?: string;
+    attachments?: { storageId: Id<"_storage">; name: string }[];
+  } = {},
 ) {
   const text = body.trim();
-  if (!text || text.length > 8000)
+  const attachments = extra.attachments?.length
+    ? await storedAttachments(ctx, extra.attachments)
+    : undefined;
+  if (text.length > 8000)
     throw new ConvexError("Enter a message of up to 8,000 characters");
+  if (!text && !attachments?.length)
+    throw new ConvexError("Send a message or attach a file");
   const recipientId =
     thread.starter === user._id ? thread.recipient : thread.starter;
   if (
@@ -325,7 +392,9 @@ async function addMessage(
     threadId: thread._id,
     authorId: user._id,
     body: text,
-    ...extra,
+    replyId: extra.replyId,
+    forwardedFrom: extra.forwardedFrom,
+    attachments,
   });
   await ctx.db.patch(thread._id, { lastMessageId: id, updatedAt: Date.now() });
   await ctx.db.patch(recipient._id, {
@@ -334,10 +403,11 @@ async function addMessage(
   });
   const recipientUser = await ctx.db.get(recipientId);
   if (recipientUser?.role) {
+    const snippet = preview(text, attachments ?? []);
     await notifyUsers(ctx, [recipientUser], {
       category: "chat",
       title: displayName(user),
-      body: extra.forwardedFrom ? `Forwarded: ${text}` : text,
+      body: extra.forwardedFrom ? `Forwarded: ${snippet}` : snippet,
       href: `/dashboard/${recipientUser.role}/chat?c=${thread._id}`,
       key: `chat:${thread._id}`,
     });
@@ -345,17 +415,26 @@ async function addMessage(
   return id;
 }
 
+export const generateUploadUrl = mutation({
+  args: {},
+  handler: async (ctx) => {
+    await requireAccount(ctx);
+    return await ctx.storage.generateUploadUrl();
+  },
+});
+
 export const send = mutation({
   args: {
     threadId: v.id("chatThreads"),
     body: v.string(),
     replyId: v.optional(v.id("chatMessages")),
+    attachments: v.optional(v.array(attachmentInput)),
   },
-  handler: async (ctx, { threadId, body, replyId }) => {
+  handler: async (ctx, { threadId, body, replyId, attachments }) => {
     const { user, thread } = await access(ctx, threadId);
     if (replyId && (await ctx.db.get(replyId))?.threadId !== threadId)
       throw new ConvexError("Reply unavailable");
-    return addMessage(ctx, thread, user, body, { replyId });
+    return addMessage(ctx, thread, user, body, { replyId, attachments });
   },
 });
 
@@ -410,6 +489,7 @@ export const changeMessage = mutation({
           pinned: false,
           reactions: undefined,
           replyId: undefined,
+          attachments: undefined,
         });
       } else {
         const body = change.body.trim();
@@ -453,6 +533,10 @@ export const forward = mutation({
     const author = await ctx.db.get(row.authorId);
     return addMessage(ctx, thread, user, row.body, {
       forwardedFrom: author ? profile(author).name : "Unknown user",
+      attachments: row.attachments?.map((file) => ({
+        storageId: file.storageId,
+        name: file.name,
+      })),
     });
   },
 });
