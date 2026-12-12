@@ -1,5 +1,6 @@
 "use client";
 
+import { api } from "@internium/backend/convex/_generated/api";
 import { Button } from "@internium/ui/components/button";
 import {
   Popover,
@@ -13,20 +14,73 @@ import {
   SidebarMenuItem,
 } from "@internium/ui/components/sidebar";
 import { BellIcon, ChecksIcon } from "@phosphor-icons/react";
-import { useState } from "react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
+import type { FunctionArgs } from "convex/server";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { ICON_WEIGHT } from "@/constants/navigation";
-import { MOCK_NOTIFICATIONS } from "@/constants/notifications";
 import { cn } from "@/lib/utils";
 import type { Notification } from "@/types/notifications";
 
+type NotificationId = FunctionArgs<typeof api.notifications.markRead>["id"];
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+function relativeTime(at: number, now: number) {
+  const diff = Math.max(0, now - at);
+  if (diff < MINUTE) return "now";
+  if (diff < HOUR) return `${Math.floor(diff / MINUTE)}m`;
+  if (diff < DAY) return `${Math.floor(diff / HOUR)}h`;
+  if (diff < 7 * DAY) return `${Math.floor(diff / DAY)}d`;
+  return `${Math.floor(diff / (7 * DAY))}w`;
+}
+
+function useNow() {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), MINUTE);
+    return () => clearInterval(id);
+  }, []);
+  return now;
+}
+
 export function NotificationsNav() {
   const [open, setOpen] = useState(false);
-  const [items, setItems] = useState(MOCK_NOTIFICATIONS);
-  const unreadCount = items.filter((item) => !item.read).length;
+  const router = useRouter();
+  const now = useNow();
+  const { isAuthenticated } = useConvexAuth();
+  const rows = useQuery(api.notifications.list, isAuthenticated ? {} : "skip");
+  const unread = useQuery(
+    api.notifications.unreadCount,
+    isAuthenticated ? {} : "skip",
+  );
+  const markRead = useMutation(api.notifications.markRead);
+  const markAll = useMutation(api.notifications.markAllRead);
+  const items: Notification[] = (rows ?? []).map((row) => ({
+    id: row.id,
+    title: row.title,
+    body: row.body,
+    href: row.href,
+    time: relativeTime(row.at, now),
+    read: row.read,
+  }));
+  const unreadCount = unread ?? 0;
   const hasUnread = unreadCount > 0;
 
   function markAllRead() {
-    setItems((current) => current.map((item) => ({ ...item, read: true })));
+    void markAll();
+  }
+
+  function openNotification(item: Notification) {
+    if (!item.read) {
+      void markRead({ id: item.id as NotificationId });
+    }
+    if (item.href) {
+      setOpen(false);
+      router.push(item.href);
+    }
   }
 
   return (
@@ -57,7 +111,7 @@ export function NotificationsNav() {
             Notifications
             {unreadCount > 0 ? (
               <span className="rounded-full bg-primary/15 px-1.5 text-[0.625rem] font-medium text-foreground tabular-nums">
-                {unreadCount}
+                {unreadCount > 99 ? "99+" : unreadCount}
               </span>
             ) : null}
           </PopoverTitle>
@@ -79,7 +133,11 @@ export function NotificationsNav() {
             </p>
           ) : (
             items.map((item) => (
-              <NotificationRow key={item.id} notification={item} />
+              <NotificationRow
+                key={item.id}
+                notification={item}
+                onOpen={openNotification}
+              />
             ))
           )}
         </div>
@@ -88,9 +146,27 @@ export function NotificationsNav() {
   );
 }
 
-function NotificationRow({ notification }: { notification: Notification }) {
+function NotificationRow({
+  notification,
+  onOpen,
+}: {
+  notification: Notification;
+  onOpen: (notification: Notification) => void;
+}) {
   return (
-    <div className="grid gap-0.5 rounded-lg px-2.5 py-2 transition-colors duration-100 hover:bg-muted">
+    // biome-ignore lint/a11y/useSemanticElements: keeps the existing row markup and styling
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={() => onOpen(notification)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onOpen(notification);
+        }
+      }}
+      className="grid gap-0.5 rounded-lg px-2.5 py-2 transition-colors duration-100 hover:bg-muted"
+    >
       <div className="flex min-w-0 items-center gap-2">
         <p
           className={cn(
