@@ -12,6 +12,7 @@ import type * as backups from "../backups.js";
 import type * as businessMentor from "../businessMentor.js";
 import type * as chat from "../chat.js";
 import type * as coordinator from "../coordinator.js";
+import type * as notifications from "../notifications.js";
 import type * as settings from "../settings.js";
 import type * as student from "../student.js";
 import type * as teacher from "../teacher.js";
@@ -28,6 +29,7 @@ declare const fullApi: ApiFromModules<{
   businessMentor: typeof businessMentor;
   chat: typeof chat;
   coordinator: typeof coordinator;
+  notifications: typeof notifications;
   settings: typeof settings;
   student: typeof student;
   teacher: typeof teacher;

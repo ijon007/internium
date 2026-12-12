@@ -7,6 +7,7 @@ import {
   type QueryCtx,
   query,
 } from "./_generated/server";
+import { notifyUsers } from "./notifications";
 import { role } from "./schema";
 
 export async function getAccount(ctx: QueryCtx | MutationCtx) {
@@ -174,6 +175,12 @@ export const approve = mutation({
       throw new Error("This account has no pending request");
     }
     await ctx.db.patch(userId, { role, requestedAt: undefined });
+    await notifyUsers(ctx, [userId], {
+      category: "account",
+      title: "Access approved",
+      body: `You now have ${role.replace("-", " ")} access to Internium.`,
+      href: "/dashboard",
+    });
     await recordActivity(
       ctx,
       admin,

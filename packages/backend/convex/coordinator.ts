@@ -7,6 +7,7 @@ import {
   type QueryCtx,
   query,
 } from "./_generated/server";
+import { notifyUsers, usersByEmail } from "./notifications";
 import { mentorTeacherId } from "./schema";
 import { canSwitchDashboardRoles, getAccount } from "./users";
 
@@ -442,6 +443,22 @@ export const assignMentorTeacher = mutation({
       );
     }
     await ctx.db.patch(id, { classId: group._id, mentorTeacherId: teacherId });
+    if (!teacher || student.mentorTeacherId === teacherId) return;
+    const teacherUserId = ctx.db.normalizeId("users", teacherId);
+    if (teacherUserId) {
+      await notifyUsers(ctx, [teacherUserId], {
+        category: "placement",
+        title: "New student",
+        body: `${student.name} was assigned to you as mentor teacher.`,
+        href: "/dashboard/teacher/students",
+      });
+    }
+    await notifyUsers(ctx, await usersByEmail(ctx, [student.email]), {
+      category: "placement",
+      title: "Mentor teacher assigned",
+      body: `${teacher.name || ("email" in teacher ? teacher.email : "")} is now your mentor teacher.`,
+      href: "/dashboard/student",
+    });
   },
 });
 
@@ -532,10 +549,29 @@ export const assign = mutation({
     ) {
       throw new ConvexError("Choose a mentor at the selected company");
     }
-    for (const student of new Set(students))
-      await ctx.db.patch(await studentRow(ctx, student), {
-        companyId,
-        mentorId,
+    const mentor = company?.mentors.find((m) => m.id === mentorId);
+    for (const student of new Set(students)) {
+      const id = await studentRow(ctx, student);
+      const before = await ctx.db.get(id);
+      await ctx.db.patch(id, { companyId, mentorId });
+      if (
+        !company ||
+        !before ||
+        (before.companyId === companyId && before.mentorId === mentorId)
+      )
+        continue;
+      await notifyUsers(ctx, await usersByEmail(ctx, [before.email]), {
+        category: "placement",
+        title: "New assignment",
+        body: `You were assigned to ${company.name} for practice.`,
+        href: "/dashboard/student",
       });
+      await notifyUsers(ctx, await usersByEmail(ctx, [mentor?.email]), {
+        category: "placement",
+        title: "New student",
+        body: `${before.name} was assigned to you for practice.`,
+        href: "/dashboard/business-mentor/students",
+      });
+    }
   },
 });

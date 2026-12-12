@@ -28,6 +28,14 @@ export const userPrefs = v.object({
   messagePolicy,
 });
 
+export const notificationCategory = v.union(
+  v.literal("documents"),
+  v.literal("absences"),
+  v.literal("chat"),
+  v.literal("placement"),
+  v.literal("account"),
+);
+
 export const mentorTeacherId = v.union(
   v.id("users"),
   v.id("coordinatorTeachers"),
@@ -50,7 +58,8 @@ export default defineSchema({
     prefs: v.optional(userPrefs),
   })
     .index("by_clerk_id", ["clerkId"])
-    .index("by_role", ["role"]),
+    .index("by_role", ["role"])
+    .index("by_email", ["email"]),
   adminActivity: defineTable({
     actor: v.string(),
     actorId: v.id("users"),
@@ -212,6 +221,20 @@ export default defineSchema({
     weeklyReports: v.boolean(),
     lockAbsences: v.boolean(),
   }),
+  notifications: defineTable({
+    userId: v.id("users"),
+    category: notificationCategory,
+    title: v.string(),
+    body: v.string(),
+    href: v.optional(v.string()),
+    /** Collapses repeat events (e.g. one row per chat thread) into a single notification. */
+    key: v.optional(v.string()),
+    read: v.boolean(),
+    updatedAt: v.number(),
+  })
+    .index("by_user", ["userId", "updatedAt"])
+    .index("by_user_read", ["userId", "read"])
+    .index("by_user_key", ["userId", "key"]),
   invitations: defineTable({
     email: v.string(),
     role,

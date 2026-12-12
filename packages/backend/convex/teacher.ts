@@ -6,6 +6,12 @@ import {
   type QueryCtx,
   query,
 } from "./_generated/server";
+import {
+  displayName,
+  documentLabel,
+  notifyUsers,
+  usersByEmail,
+} from "./notifications";
 import { canSwitchDashboardRoles, getAccount } from "./users";
 
 const DAY_HOURS = 8;
@@ -308,6 +314,23 @@ export const review = mutation({
       comment: action === "returned" ? body : undefined,
       reviews,
     });
+    const label = documentLabel(file.type, file.period);
+    const reviewer = displayName(scope.user);
+    await notifyUsers(
+      ctx,
+      await usersByEmail(ctx, [file.studentEmail]),
+      {
+        category: "documents",
+        title:
+          action === "approved" ? "Document approved" : "Document returned",
+        body:
+          action === "approved"
+            ? `${reviewer} approved your ${label}.`
+            : `${reviewer} returned your ${label}: ${body}`,
+        href: "/dashboard/student/documents",
+      },
+      { except: scope.user._id },
+    );
   },
 });
 
@@ -341,5 +364,16 @@ export const addAbsence = mutation({
       source: "teacher",
       recorder: scope.user.name || scope.user.email,
     });
+    await notifyUsers(
+      ctx,
+      await usersByEmail(ctx, [student.email]),
+      {
+        category: "absences",
+        title: "Absence recorded",
+        body: `Your absence for ${date} was added by ${displayName(scope.user)}.`,
+        href: "/dashboard/student/absences",
+      },
+      { except: scope.user._id },
+    );
   },
 });

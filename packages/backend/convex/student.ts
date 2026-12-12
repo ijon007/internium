@@ -6,6 +6,12 @@ import {
   type QueryCtx,
   query,
 } from "./_generated/server";
+import {
+  displayName,
+  documentLabel,
+  notifyUsers,
+  teachersOfStudent,
+} from "./notifications";
 import { canSwitchDashboardRoles, getAccount } from "./users";
 
 const documentType = v.union(
@@ -101,6 +107,25 @@ function kb(bytes: number) {
   if (bytes > 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
   if (bytes <= 0) return "";
   return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+async function notifySubmitted(
+  ctx: MutationCtx,
+  user: Doc<"users">,
+  type: Doc<"coordinatorDocuments">["type"],
+  period: string | undefined,
+) {
+  await notifyUsers(
+    ctx,
+    await teachersOfStudent(ctx, user.email),
+    {
+      category: "documents",
+      title: "Document submitted",
+      body: `${displayName(user)} submitted their ${documentLabel(type, period)} for review.`,
+      href: "/dashboard/teacher/documents",
+    },
+    { except: user._id },
+  );
 }
 
 export const workspace = query({
@@ -284,6 +309,7 @@ export const saveDocument = mutation({
         comment: undefined,
         versions: [version, ...(existing.versions ?? [])],
       });
+      await notifySubmitted(ctx, user, args.type, period);
       return;
     }
     await ctx.db.insert("coordinatorDocuments", {
@@ -295,6 +321,7 @@ export const saveDocument = mutation({
       name,
       versions: [version],
     });
+    await notifySubmitted(ctx, user, args.type, period);
   },
 });
 
@@ -365,6 +392,7 @@ export const submitFill = mutation({
         values,
         comment: undefined,
       });
+      await notifySubmitted(ctx, user, type, period);
       return;
     }
     await ctx.db.insert("coordinatorDocuments", {
@@ -375,5 +403,6 @@ export const submitFill = mutation({
       name: period ?? type,
       values,
     });
+    await notifySubmitted(ctx, user, type, period);
   },
 });
