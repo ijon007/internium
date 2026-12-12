@@ -6,6 +6,7 @@ import {
   type QueryCtx,
   query,
 } from "./_generated/server";
+import { notifyUsers, teachersOfStudent, usersByEmail } from "./notifications";
 import { canSwitchDashboardRoles, getAccount } from "./users";
 
 /** First Monday of the internship; attendance is tracked once per week from here. */
@@ -359,6 +360,30 @@ export const setAttendance = mutation({
       };
       if (existing) await ctx.db.patch(existing._id, fields);
       else await ctx.db.insert("mentorAttendance", fields);
+      if (change.status === "absent" && existing?.status !== "absent") {
+        await notifyUsers(
+          ctx,
+          await usersByEmail(ctx, [student.email]),
+          {
+            category: "absences",
+            title: "Absence recorded",
+            body: `Your business mentor marked you absent for the week of ${change.week}.`,
+            href: "/dashboard/student/absences",
+          },
+          { except: scope.user._id },
+        );
+        await notifyUsers(
+          ctx,
+          await teachersOfStudent(ctx, student.email),
+          {
+            category: "absences",
+            title: "Absence recorded",
+            body: `${student.name} was marked absent for the week of ${change.week}.`,
+            href: "/dashboard/teacher/students",
+          },
+          { except: scope.user._id },
+        );
+      }
     }
   },
 });

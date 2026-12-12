@@ -7,6 +7,7 @@ import {
   type QueryCtx,
   query,
 } from "./_generated/server";
+import { displayName, markKeyRead, notifyUsers } from "./notifications";
 import { getAccount } from "./users";
 
 type Context = QueryCtx | MutationCtx;
@@ -331,6 +332,16 @@ async function addMessage(
     unreadCount: recipient.unreadCount + 1,
     firstUnreadMessageId: recipient.firstUnreadMessageId ?? id,
   });
+  const recipientUser = await ctx.db.get(recipientId);
+  if (recipientUser?.role) {
+    await notifyUsers(ctx, [recipientUser], {
+      category: "chat",
+      title: displayName(user),
+      body: extra.forwardedFrom ? `Forwarded: ${text}` : text,
+      href: `/dashboard/${recipientUser.role}/chat?c=${thread._id}`,
+      key: `chat:${thread._id}`,
+    });
+  }
   return id;
 }
 
@@ -357,6 +368,9 @@ export const markRead = mutation({
         unreadCount: 0,
         firstUnreadMessageId: undefined,
       });
+    }
+    if (through === thread.lastMessageId) {
+      await markKeyRead(ctx, membership.userId, `chat:${threadId}`);
     }
   },
 });
