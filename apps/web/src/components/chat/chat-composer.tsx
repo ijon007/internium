@@ -4,7 +4,6 @@ import { Button } from "@internium/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@internium/ui/components/dropdown-menu";
 import { Textarea } from "@internium/ui/components/textarea";
@@ -13,9 +12,16 @@ import {
   PlusIcon,
   SmileyIcon,
 } from "@phosphor-icons/react";
-import { type FormEvent, type KeyboardEvent, useEffect, useState } from "react";
+import {
+  type FormEvent,
+  type KeyboardEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { ReactionPicker } from "@/components/chat/reaction-picker";
 import { ReplyQuote } from "@/components/chat/reply-quote";
-import { REACTION_EMOJIS } from "@/constants/chat";
 import { ICON_WEIGHT } from "@/constants/navigation";
 import { useChat } from "@/hooks/use-chat";
 import { useUserPrefs } from "@/hooks/use-user-prefs";
@@ -33,7 +39,15 @@ export function ChatComposer({ conversationId, name }: ChatComposerProps) {
   const shownReply = useExitingReply(replyTarget);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const canSend = draft.trim().length > 0 && !sending;
+  const replyId = replyTarget?.id;
+
+  useLayoutEffect(() => {
+    if (!replyId) return;
+    inputRef.current?.focus();
+  }, [replyId]);
 
   const submit = () => {
     if (!canSend) return;
@@ -60,6 +74,8 @@ export function ChatComposer({ conversationId, name }: ChatComposerProps) {
 
   const insertEmoji = (emoji: string) => {
     setDraft((prev) => `${prev}${emoji}`);
+    setEmojiOpen(false);
+    inputRef.current?.focus();
   };
 
   return (
@@ -92,6 +108,7 @@ export function ChatComposer({ conversationId, name }: ChatComposerProps) {
           </div>
         </div>
         <Textarea
+          ref={inputRef}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={onKeyDown}
@@ -111,7 +128,7 @@ export function ChatComposer({ conversationId, name }: ChatComposerProps) {
             >
               <PlusIcon weight="bold" />
             </Button>
-            <DropdownMenu>
+            <DropdownMenu open={emojiOpen} onOpenChange={setEmojiOpen}>
               <DropdownMenuTrigger
                 render={
                   <Button
@@ -119,23 +136,19 @@ export function ChatComposer({ conversationId, name }: ChatComposerProps) {
                     size="icon-lg"
                     variant="ghost"
                     aria-label="Emoji"
+                    className="transition-transform duration-100 ease-out-strong active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100"
                   />
                 }
               >
                 <SmileyIcon weight="bold" />
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="min-w-0 p-1.5">
-                <div className="flex gap-0.5">
-                  {REACTION_EMOJIS.map((emoji) => (
-                    <DropdownMenuItem
-                      key={emoji}
-                      className="size-8 cursor-pointer justify-center p-0 text-base"
-                      onClick={() => insertEmoji(emoji)}
-                    >
-                      {emoji}
-                    </DropdownMenuItem>
-                  ))}
-                </div>
+              <DropdownMenuContent
+                align="start"
+                side="top"
+                sideOffset={6}
+                className="w-max min-w-max overflow-x-visible overflow-y-visible p-1"
+              >
+                <ReactionPicker onPick={insertEmoji} />
               </DropdownMenuContent>
             </DropdownMenu>
           </div>

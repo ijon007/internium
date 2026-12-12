@@ -96,7 +96,12 @@ export function MessageActions({
         >
           <SmileyIcon weight="bold" />
         </PopoverTrigger>
-        <PopoverContent align="end" side="top" className="w-auto p-1.5">
+        <PopoverContent
+          align="end"
+          side="top"
+          sideOffset={6}
+          className="w-max min-w-max flex-row gap-0 overflow-visible p-1"
+        >
           <ReactionPicker onPick={react} />
         </PopoverContent>
       </Popover>
