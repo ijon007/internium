@@ -213,6 +213,16 @@ export default defineSchema({
     reactions: v.optional(
       v.array(v.object({ emoji: v.string(), userIds: v.array(v.id("users")) })),
     ),
+    attachments: v.optional(
+      v.array(
+        v.object({
+          storageId: v.id("_storage"),
+          name: v.string(),
+          contentType: v.string(),
+          bytes: v.number(),
+        }),
+      ),
+    ),
   }).index("by_thread", ["threadId"]),
   schoolSettings: defineTable({
     name: v.string(),

@@ -28,7 +28,7 @@ export const ROLE_NAV: Record<Role, NavGroup[]> = {
     {
       label: "Overview",
       items: [
-        { title: "Dashboard", path: "", icon: SquaresFourIcon },
+        { title: "Overview", path: "", icon: SquaresFourIcon },
         { title: "Users", path: "users", icon: UsersIcon },
         { title: "Backup", path: "backup", icon: DatabaseIcon },
         {
@@ -43,7 +43,7 @@ export const ROLE_NAV: Record<Role, NavGroup[]> = {
     {
       label: "Coordinator",
       items: [
-        { title: "Dashboard", path: "", icon: SquaresFourIcon },
+        { title: "Overview", path: "", icon: SquaresFourIcon },
         { title: "Classes", path: "classes", icon: UsersThreeIcon },
         { title: "Students", path: "students", icon: StudentIcon },
         { title: "Companies", path: "companies", icon: BuildingsIcon },
@@ -55,7 +55,7 @@ export const ROLE_NAV: Record<Role, NavGroup[]> = {
     {
       label: "Teacher",
       items: [
-        { title: "Dashboard", path: "", icon: SquaresFourIcon },
+        { title: "Overview", path: "", icon: SquaresFourIcon },
         { title: "My Students", path: "students", icon: StudentIcon },
         { title: "Documents", path: "documents", icon: FilesIcon },
       ],
@@ -65,7 +65,7 @@ export const ROLE_NAV: Record<Role, NavGroup[]> = {
     {
       label: "Student",
       items: [
-        { title: "Dashboard", path: "", icon: SquaresFourIcon },
+        { title: "Overview", path: "", icon: SquaresFourIcon },
         { title: "My Data", path: "my-data", icon: IdentificationCardIcon },
         { title: "My Documents", path: "documents", icon: FileTextIcon },
         { title: "My Absences", path: "absences", icon: UserMinusIcon },
@@ -76,7 +76,7 @@ export const ROLE_NAV: Record<Role, NavGroup[]> = {
     {
       label: "Business Mentor",
       items: [
-        { title: "Dashboard", path: "", icon: SquaresFourIcon },
+        { title: "Overview", path: "", icon: SquaresFourIcon },
         { title: "My Students", path: "students", icon: StudentIcon },
         { title: "Attendance", path: "attendance", icon: CalendarCheckIcon },
       ],

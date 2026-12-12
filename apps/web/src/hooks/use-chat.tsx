@@ -13,11 +13,15 @@ import { ConvexError } from "convex/values";
 import { createContext, type ReactNode, use, useState } from "react";
 import { toast } from "sonner";
 import type { ChatMessage, ChatReplyRef, Conversation } from "@/types/chat";
+import { attachmentKind, fileSizeLabel } from "@/utils/chat";
 
 type ThreadId = FunctionArgs<typeof api.chat.messages>["threadId"];
 type MessageId = FunctionArgs<typeof api.chat.changeMessage>["id"];
 type Change = FunctionArgs<typeof api.chat.changeMessage>["change"];
-type SendPayload = { body: string; replyTo?: ChatReplyRef };
+type SendPayload = { body: string; replyTo?: ChatReplyRef; files?: File[] };
+type StorageId = NonNullable<
+  FunctionArgs<typeof api.chat.send>["attachments"]
+>[number]["storageId"];
 const ChatContext = createContext<ReturnType<typeof useChatState> | null>(null);
 const time = new Intl.DateTimeFormat(undefined, {
   hour: "2-digit",
@@ -57,6 +61,7 @@ function useChatState(initialActiveId: string | null) {
     { initialNumItems: 50 },
   );
   const send = useMutation(api.chat.send);
+  const generateUploadUrl = useMutation(api.chat.generateUploadUrl);
   const edit = useMutation(api.chat.changeMessage);
   const pin = useMutation(api.chat.pin);
   const read = useMutation(api.chat.markRead);
@@ -75,6 +80,13 @@ function useChatState(initialActiveId: string | null) {
     deletedAt: row.deletedAt ? time.format(row.deletedAt) : undefined,
     reactions: row.reactions,
     forwardedFrom: row.forwardedFrom,
+    attachments: row.attachments?.map((file) => ({
+      id: file.storageId,
+      name: file.name,
+      kind: attachmentKind(file.name, file.contentType),
+      sizeLabel: fileSizeLabel(file.bytes),
+      url: file.url ?? undefined,
+    })),
   }));
   const conversations: Conversation[] = (inbox?.threads ?? []).map((item) => ({
     id: item.id,
@@ -133,10 +145,30 @@ function useChatState(initialActiveId: string | null) {
     },
     sendMessage: async (id: string, payload: SendPayload) => {
       try {
+        const attachments = payload.files?.length
+          ? await Promise.all(
+              payload.files.map(async (file) => {
+                const postUrl = await generateUploadUrl();
+                const result = await fetch(postUrl, {
+                  method: "POST",
+                  headers: {
+                    "Content-Type": file.type || "application/octet-stream",
+                  },
+                  body: file,
+                });
+                if (!result.ok) throw new Error("Upload failed");
+                const { storageId } = (await result.json()) as {
+                  storageId: string;
+                };
+                return { storageId: storageId as StorageId, name: file.name };
+              }),
+            )
+          : undefined;
         await send({
           threadId: id as ThreadId,
           body: payload.body,
           replyId: payload.replyTo?.id as MessageId | undefined,
+          attachments,
         });
         setReplyTarget(null);
         return true;
