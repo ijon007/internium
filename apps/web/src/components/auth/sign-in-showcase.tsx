@@ -20,7 +20,7 @@ export function SignInShowcase() {
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgb(255_255_255/0.18)_1px,transparent_1px)] bg-size-[18px_18px] mask-[radial-gradient(ellipse_at_top_right,black,transparent_75%)]" />
       <div className="absolute -top-24 -right-24 size-72 rounded-full bg-white/20 blur-3xl" />
 
-      <div className="relative ml-auto flex w-64 flex-col gap-3">
+      <div className="relative ml-auto flex w-72 flex-col gap-3">
         <div
           className={`${glass} flex items-center gap-3 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-500`}
         >
