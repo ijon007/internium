@@ -7,6 +7,9 @@ export const CONVERSATION_PARAM = "c";
 
 export const REACTION_EMOJIS = ["👍", "✅", "👀", "🎉", "❤️", "😂"] as const;
 
+export const CHAT_MAX_FILES = 5;
+export const CHAT_MAX_FILE_BYTES = 10 * 1024 * 1024;
+
 function msg(
   id: string,
   author: string,

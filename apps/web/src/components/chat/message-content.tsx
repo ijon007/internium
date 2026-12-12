@@ -1,10 +1,6 @@
 "use client";
 
-import {
-  FileIcon,
-  FilePdfIcon,
-  MicrosoftExcelLogoIcon,
-} from "@phosphor-icons/react";
+import { AttachmentChip } from "@/components/chat/attachment-chip";
 import type { ChatAttachment } from "@/types/chat";
 import {
   extractUrls,
@@ -116,27 +112,3 @@ export function MessageContent({
   );
 }
 
-function AttachmentChip({ attachment }: { attachment: ChatAttachment }) {
-  const Icon =
-    attachment.kind === "pdf"
-      ? FilePdfIcon
-      : attachment.kind === "sheet"
-        ? MicrosoftExcelLogoIcon
-        : FileIcon;
-
-  return (
-    <div className="inline-flex max-w-xs items-center gap-2 rounded-md border border-border/80 bg-muted/40 px-2 py-1.5">
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-sm bg-background text-muted-foreground">
-        <Icon className="size-4" weight="fill" />
-      </span>
-      <div className="min-w-0">
-        <p className="truncate font-medium text-xs leading-tight">
-          {attachment.name}
-        </p>
-        <p className="text-muted-foreground text-[0.65rem] leading-tight">
-          {attachment.sizeLabel}
-        </p>
-      </div>
-    </div>
-  );
-}

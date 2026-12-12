@@ -3,6 +3,7 @@ export type ChatAttachment = {
   name: string;
   kind: "pdf" | "sheet" | "image" | "file";
   sizeLabel: string;
+  url?: string;
 };
 
 export type ChatReaction = {
