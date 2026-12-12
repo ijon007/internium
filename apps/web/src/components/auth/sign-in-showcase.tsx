@@ -5,8 +5,8 @@ import { ICON_WEIGHT } from "@/constants/navigation";
 import { ROLE_ICONS } from "@/constants/role-icons";
 import { ROLE_LABELS, ROLE_PICKER_ORDER } from "@/constants/roles";
 
-const WEEK = ["M", "T", "W", "T", "F"];
-const PRESENT_DAYS = 4;
+const WEEKS = [1, 2, 3, 4, 5, 6];
+const ABSENT_WEEK = 4;
 
 const glass =
   "rounded-xl bg-white/12 p-4 text-white ring-1 ring-white/20 backdrop-blur-md";
@@ -28,8 +28,8 @@ export function SignInShowcase() {
             <FileTextIcon weight={ICON_WEIGHT} className="size-4.5" />
           </div>
           <div className="flex min-w-0 flex-1 flex-col">
-            <span className="font-medium text-sm">Weekly report · Week 6</span>
-            <span className="text-white/75 text-xs">Received by school</span>
+            <span className="font-medium text-sm">Weekly report</span>
+            <span className="text-white/75 text-xs">Sent to school</span>
           </div>
           <div className="flex size-6 items-center justify-center rounded-full bg-[var(--status-approved)]">
             <CheckIcon weight="bold" className="size-3.5" />
@@ -41,21 +41,19 @@ export function SignInShowcase() {
         >
           <div className="flex items-center justify-between text-xs">
             <span className="font-medium">Attendance</span>
-            <span className="text-white/75">
-              {PRESENT_DAYS}/{WEEK.length} days
-            </span>
+            <span className="text-white/75">Wednesdays</span>
           </div>
           <div className="flex justify-between">
-            {WEEK.map((day, index) => (
-              <div
-                // biome-ignore lint/suspicious/noArrayIndexKey: weekday letters repeat
-                key={index}
-                className="flex flex-col items-center gap-1.5"
-              >
+            {WEEKS.map((week) => (
+              <div key={week} className="flex flex-col items-center gap-1.5">
                 <span
-                  className={`size-6 rounded-md ${index < PRESENT_DAYS ? "bg-white/80" : "bg-white/15"}`}
-                />
-                <span className="text-[0.625rem] text-white/70">{day}</span>
+                  className={`flex size-6 items-center justify-center rounded-md ${week === ABSENT_WEEK ? "bg-white/15" : "bg-white/80 text-brand-secondary"}`}
+                >
+                  {week !== ABSENT_WEEK && (
+                    <CheckIcon weight="bold" className="size-3" />
+                  )}
+                </span>
+                <span className="text-[0.625rem] text-white/70">W{week}</span>
               </div>
             ))}
           </div>
@@ -84,8 +82,8 @@ export function SignInShowcase() {
             managed in one place.
           </p>
           <p className="text-sm text-white/75 leading-relaxed">
-            Contracts, weekly and monthly reports, attendance and final grades,
-            tracked from the first day of the internship to the last.
+            Contracts, reports, attendance and final grades, from the first day
+            to the last.
           </p>
         </div>
       </div>
