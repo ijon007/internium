@@ -13,13 +13,14 @@ import {
 import {
   ArrowElbowDownLeftIcon,
   MagnifyingGlassIcon,
-  PlusIcon,
+  PencilSimpleLineIcon,
 } from "@phosphor-icons/react";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { ChatAvatar } from "@/components/chat/chat-avatar";
 import { CONVERSATION_PARAM } from "@/constants/chat";
+import { ICON_WEIGHT } from "@/constants/navigation";
 import { ROLE_LABELS } from "@/constants/roles";
 import { chatError } from "@/hooks/use-chat";
 
@@ -53,13 +54,14 @@ export function NewChat() {
         render={
           <Button
             size="icon"
+            variant="outline"
             aria-label="New chat"
             title="New chat"
-            className="text-primary-foreground transition-transform duration-100 ease-out-strong active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100"
+            className="transition-transform duration-100 ease-out-strong active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100"
           />
         }
       >
-        <PlusIcon weight="bold" />
+        <PencilSimpleLineIcon weight={ICON_WEIGHT} />
       </DialogTrigger>
       <DialogContent
         showCloseButton={false}
@@ -101,28 +103,32 @@ export function NewChat() {
               No one matches that name.
             </Combobox.Empty>
           ) : null}
-          <Combobox.List className="max-h-80 scroll-py-1.5 overflow-y-auto overscroll-contain p-1.5 outline-none data-empty:hidden">
+          <Combobox.List className="max-h-72 scroll-py-1 overflow-y-auto overscroll-contain p-1 outline-none data-empty:hidden">
             {(contact: Contact) => (
               <Combobox.Item
                 key={contact.id}
                 value={contact}
                 disabled={opening}
-                className="group flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 outline-none transition-colors duration-100 ease-out-strong select-none data-disabled:opacity-50 data-highlighted:bg-muted motion-reduce:transition-none"
+                className="group flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 outline-none transition-colors duration-100 ease-out-strong select-none data-disabled:opacity-50 data-highlighted:bg-muted motion-reduce:transition-none"
               >
-                <ChatAvatar name={contact.name} src={contact.avatar} />
-                <div className="grid min-w-0 flex-1">
-                  <span className="truncate font-medium text-sm">
+                <ChatAvatar
+                  name={contact.name}
+                  src={contact.avatar}
+                  size="sm"
+                />
+                <div className="grid min-w-0 flex-1 leading-tight">
+                  <span className="truncate font-medium text-xs">
                     {contact.name}
                   </span>
                   {contact.role ? (
-                    <span className="truncate text-muted-foreground text-xs">
+                    <span className="truncate text-[0.625rem] text-muted-foreground">
                       {ROLE_LABELS[contact.role]}
                     </span>
                   ) : null}
                 </div>
                 <ArrowElbowDownLeftIcon
                   weight="bold"
-                  className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity duration-100 group-data-highlighted:opacity-100 motion-reduce:transition-none"
+                  className="size-3 shrink-0 text-muted-foreground opacity-0 transition-opacity duration-100 group-data-highlighted:opacity-100 motion-reduce:transition-none"
                   aria-hidden
                 />
               </Combobox.Item>
