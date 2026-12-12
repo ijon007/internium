@@ -13,6 +13,7 @@ import {
   SmileyIcon,
 } from "@phosphor-icons/react";
 import {
+  type ChangeEvent,
   type FormEvent,
   type KeyboardEvent,
   useEffect,
@@ -20,13 +21,17 @@ import {
   useRef,
   useState,
 } from "react";
+import { toast } from "sonner";
+import { AttachmentChip } from "@/components/chat/attachment-chip";
 import { ReactionPicker } from "@/components/chat/reaction-picker";
 import { ReplyQuote } from "@/components/chat/reply-quote";
+import { CHAT_MAX_FILE_BYTES, CHAT_MAX_FILES } from "@/constants/chat";
 import { ICON_WEIGHT } from "@/constants/navigation";
 import { useChat } from "@/hooks/use-chat";
 import { useUserPrefs } from "@/hooks/use-user-prefs";
 import { cn } from "@/lib/utils";
 import type { ChatReplyRef } from "@/types/chat";
+import { attachmentKind, fileSizeLabel } from "@/utils/chat";
 
 type ChatComposerProps = {
   conversationId: string;
@@ -38,11 +43,17 @@ export function ChatComposer({ conversationId, name }: ChatComposerProps) {
   const { prefs } = useUserPrefs();
   const shownReply = useExitingReply(replyTarget);
   const [draft, setDraft] = useState("");
+  const [files, setFiles] = useState<File[]>([]);
   const [sending, setSending] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const canSend = draft.trim().length > 0 && !sending;
+  const fileRef = useRef<HTMLInputElement>(null);
+  const canSend = (draft.trim().length > 0 || files.length > 0) && !sending;
   const replyId = replyTarget?.id;
+
+  useEffect(() => {
+    setFiles([]);
+  }, [conversationId]);
 
   useLayoutEffect(() => {
     if (!replyId) return;
@@ -55,11 +66,41 @@ export function ChatComposer({ conversationId, name }: ChatComposerProps) {
     void sendMessage(conversationId, {
       body: draft,
       replyTo: replyTarget ?? undefined,
+      files,
     })
       .then((sent) => {
-        if (sent) setDraft("");
+        if (sent) {
+          setDraft("");
+          setFiles([]);
+        }
       })
       .finally(() => setSending(false));
+  };
+
+  const addFiles = (incoming: File[]) => {
+    if (!incoming.length) return;
+    const room = CHAT_MAX_FILES - files.length;
+    if (room <= 0) {
+      toast.error(`You can attach up to ${CHAT_MAX_FILES} files`);
+      return;
+    }
+    const next: File[] = [];
+    for (const file of incoming.slice(0, room)) {
+      if (file.size > CHAT_MAX_FILE_BYTES) {
+        toast.error(`${file.name} is larger than 10 MB`);
+        continue;
+      }
+      next.push(file);
+    }
+    if (incoming.length > room) {
+      toast.error(`You can attach up to ${CHAT_MAX_FILES} files`);
+    }
+    if (next.length) setFiles((prev) => [...prev, ...next]);
+  };
+
+  const onFiles = (event: ChangeEvent<HTMLInputElement>) => {
+    addFiles([...event.target.files]);
+    event.target.value = "";
   };
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -107,6 +148,25 @@ export function ChatComposer({ conversationId, name }: ChatComposerProps) {
             ) : null}
           </div>
         </div>
+        {files.length ? (
+          <ul className="flex flex-wrap gap-1.5 px-3 pt-2">
+            {files.map((file, index) => (
+              <li key={`${file.name}-${file.size}-${index}`}>
+                <AttachmentChip
+                  attachment={{
+                    id: `${file.name}-${index}`,
+                    name: file.name,
+                    kind: attachmentKind(file.name, file.type),
+                    sizeLabel: fileSizeLabel(file.size),
+                  }}
+                  onRemove={() =>
+                    setFiles((prev) => prev.filter((_, i) => i !== index))
+                  }
+                />
+              </li>
+            ))}
+          </ul>
+        ) : null}
         <Textarea
           ref={inputRef}
           value={draft}
@@ -118,13 +178,21 @@ export function ChatComposer({ conversationId, name }: ChatComposerProps) {
         />
         <div className="flex items-center justify-between px-1.5 pb-1.5">
           <div className="flex items-center gap-0.5">
+            <input
+              ref={fileRef}
+              type="file"
+              multiple
+              className="sr-only"
+              onChange={onFiles}
+            />
             <Button
               type="button"
               size="icon-lg"
               variant="ghost"
-              disabled
-              aria-label="File attachments are unavailable"
-              title="File attachments are unavailable"
+              disabled={sending || files.length >= CHAT_MAX_FILES}
+              aria-label="Attach files"
+              title="Attach files"
+              onClick={() => fileRef.current?.click()}
             >
               <PlusIcon weight="bold" />
             </Button>
