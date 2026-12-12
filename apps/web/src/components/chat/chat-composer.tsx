@@ -43,17 +43,13 @@ export function ChatComposer({ conversationId, name }: ChatComposerProps) {
   const { prefs } = useUserPrefs();
   const shownReply = useExitingReply(replyTarget);
   const [draft, setDraft] = useState("");
-  const [files, setFiles] = useState<File[]>([]);
+  const [files, setFiles] = useState<{ id: string; file: File }[]>([]);
   const [sending, setSending] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const canSend = (draft.trim().length > 0 || files.length > 0) && !sending;
   const replyId = replyTarget?.id;
-
-  useEffect(() => {
-    setFiles([]);
-  }, [conversationId]);
 
   useLayoutEffect(() => {
     if (!replyId) return;
@@ -66,7 +62,7 @@ export function ChatComposer({ conversationId, name }: ChatComposerProps) {
     void sendMessage(conversationId, {
       body: draft,
       replyTo: replyTarget ?? undefined,
-      files,
+      files: files.map((item) => item.file),
     })
       .then((sent) => {
         if (sent) {
@@ -84,13 +80,13 @@ export function ChatComposer({ conversationId, name }: ChatComposerProps) {
       toast.error(`You can attach up to ${CHAT_MAX_FILES} files`);
       return;
     }
-    const next: File[] = [];
+    const next: { id: string; file: File }[] = [];
     for (const file of incoming.slice(0, room)) {
       if (file.size > CHAT_MAX_FILE_BYTES) {
         toast.error(`${file.name} is larger than 10 MB`);
         continue;
       }
-      next.push(file);
+      next.push({ id: crypto.randomUUID(), file });
     }
     if (incoming.length > room) {
       toast.error(`You can attach up to ${CHAT_MAX_FILES} files`);
@@ -99,7 +95,7 @@ export function ChatComposer({ conversationId, name }: ChatComposerProps) {
   };
 
   const onFiles = (event: ChangeEvent<HTMLInputElement>) => {
-    addFiles([...event.target.files]);
+    addFiles(event.target.files ? [...event.target.files] : []);
     event.target.value = "";
   };
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -150,17 +146,19 @@ export function ChatComposer({ conversationId, name }: ChatComposerProps) {
         </div>
         {files.length ? (
           <ul className="flex flex-wrap gap-1.5 px-3 pt-2">
-            {files.map((file, index) => (
-              <li key={`${file.name}-${file.size}-${index}`}>
+            {files.map((item) => (
+              <li key={item.id}>
                 <AttachmentChip
                   attachment={{
-                    id: `${file.name}-${index}`,
-                    name: file.name,
-                    kind: attachmentKind(file.name, file.type),
-                    sizeLabel: fileSizeLabel(file.size),
+                    id: item.id,
+                    name: item.file.name,
+                    kind: attachmentKind(item.file.name, item.file.type),
+                    sizeLabel: fileSizeLabel(item.file.size),
                   }}
                   onRemove={() =>
-                    setFiles((prev) => prev.filter((_, i) => i !== index))
+                    setFiles((prev) =>
+                      prev.filter((file) => file.id !== item.id),
+                    )
                   }
                 />
               </li>

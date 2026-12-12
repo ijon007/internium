@@ -48,7 +48,10 @@ export function AttachmentChip({ attachment, onRemove }: AttachmentChipProps) {
           href={attachment.url}
           target="_blank"
           rel="noreferrer"
-          className={cn("flex min-w-0 flex-1 items-center gap-2", onRemove && "pr-0")}
+          className={cn(
+            "flex min-w-0 flex-1 items-center gap-2",
+            onRemove && "pr-0",
+          )}
         >
           {inner}
         </a>
