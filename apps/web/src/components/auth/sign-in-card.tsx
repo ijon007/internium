@@ -20,8 +20,8 @@ export function SignInCard() {
               Sign in to Internium
             </h1>
             <p className="text-muted-foreground text-sm leading-relaxed">
-              Your internship, school and workplace in one place. Use the Google
-              account your school gave you.
+              The internship management platform for your school. Sign in with
+              your school Google account.
             </p>
           </div>
           <GoogleSignInButton />

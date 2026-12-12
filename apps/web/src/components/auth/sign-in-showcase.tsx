@@ -28,8 +28,8 @@ export function SignInShowcase() {
             <FileTextIcon weight={ICON_WEIGHT} className="size-4.5" />
           </div>
           <div className="flex min-w-0 flex-1 flex-col">
-            <span className="font-medium text-sm">Weekly report</span>
-            <span className="text-white/75 text-xs">Approved by mentor</span>
+            <span className="font-medium text-sm">Weekly report · Week 6</span>
+            <span className="text-white/75 text-xs">Received by school</span>
           </div>
           <div className="flex size-6 items-center justify-center rounded-full bg-[var(--status-approved)]">
             <CheckIcon weight="bold" className="size-3.5" />
@@ -79,13 +79,13 @@ export function SignInShowcase() {
         </div>
         <div className="flex flex-col gap-1.5">
           <p className="font-semibold text-2xl leading-tight tracking-tight">
-            School and workplace,
+            Every internship,
             <br />
-            finally in sync.
+            managed in one place.
           </p>
           <p className="text-sm text-white/75 leading-relaxed">
-            Students, teachers, coordinators and mentors share one workspace for
-            reports, attendance and documents.
+            Contracts, weekly and monthly reports, attendance and final grades,
+            tracked from the first day of the internship to the last.
           </p>
         </div>
       </div>
