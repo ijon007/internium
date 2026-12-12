@@ -1,10 +1,10 @@
-import { Suspense } from "react";
 import { AccessRequest } from "@/components/auth/access-request";
+import { AuthPage } from "@/components/auth/auth-page";
 
 export default function AccessPage() {
   return (
-    <Suspense>
+    <AuthPage>
       <AccessRequest />
-    </Suspense>
+    </AuthPage>
   );
 }

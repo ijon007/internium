@@ -12,8 +12,25 @@
   }
 }
 
+@keyframes access-travel {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0);
+  }
+  15%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
 @theme inline {
   --animate-settings-pane: settings-pane 0.18s var(--ease-out-strong) both;
+  --animate-access-travel: access-travel 2.4s cubic-bezier(0.45, 0, 0.55, 1)
+    infinite;
 }
 
 /* Document status palette, shared by every status pill and dot. */
