@@ -14,9 +14,7 @@ import { canSwitchDashboardRoles, getAccount } from "./users";
 async function canCoordinate(ctx: QueryCtx | MutationCtx) {
   const { user } = await getAccount(ctx);
   if (!user || user.status === "inactive") return false;
-  return (
-    user.role === "coordinator" || canSwitchDashboardRoles(user.email)
-  );
+  return user.role === "coordinator" || canSwitchDashboardRoles(user.email);
 }
 
 async function requireCoordinator(ctx: MutationCtx) {
@@ -30,7 +28,8 @@ function isSelectableTeacher(
   return (
     teacher !== null &&
     (!("clerkId" in teacher) ||
-      (teacher.role === "teacher" && teacher.status !== "inactive"))
+      ((teacher.role === "teacher" || canSwitchDashboardRoles(teacher.email)) &&
+        teacher.status !== "inactive"))
   );
 }
 
@@ -79,6 +78,16 @@ export const workspace = query({
       ctx.db.query("coordinatorDocuments").collect(),
       ctx.db.query("coordinatorAbsences").collect(),
     ]);
+    // Include role-switching accounts already assigned to a class.
+    const assignedIds = new Set(classes.flatMap((group) => group.teacherIds));
+    for (const teacher of [...teachers, ...contacts])
+      assignedIds.delete(teacher._id);
+    for (const id of assignedIds) {
+      const teacher = await ctx.db.get(id);
+      if (teacher && "clerkId" in teacher && isSelectableTeacher(teacher)) {
+        teachers.push(teacher);
+      }
+    }
     const accounts = new Map(
       students
         .filter((s) => s.status !== "inactive" && s.email)

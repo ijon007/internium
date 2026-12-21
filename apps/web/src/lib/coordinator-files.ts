@@ -42,12 +42,17 @@ export function exportCoordinatorReport(name: string, rows: string[][]) {
         .join(","),
     )
     .join("\r\n");
-  const url = URL.createObjectURL(
+  downloadBlob(
     new Blob([csv], { type: "text/csv;charset=utf-8" }),
+    name.replace(/[^\p{L}\p{N} -]/gu, "-") + ".csv",
   );
+}
+
+export function downloadBlob(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `${name.replace(/[^\p{L}\p{N} -]/gu, "-")}.csv`;
+  link.download = name;
   link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
 }

@@ -269,6 +269,7 @@ export const saveDocument = mutation({
     type: documentType,
     period: v.optional(v.string()),
     storageId: v.id("_storage"),
+    values: v.optional(fieldValues),
     name: v.string(),
   },
   handler: async (ctx, args) => {
@@ -302,8 +303,12 @@ export const saveDocument = mutation({
     };
     const existing = await findDoc(ctx, user.email, args.type, period);
     if (existing) {
+      if (existing.status === "approved") {
+        throw new ConvexError("This document is already approved");
+      }
       await ctx.db.patch(existing._id, {
         status: "uploaded",
+        ...(args.values && { values: args.values }),
         storageId: args.storageId,
         name,
         comment: undefined,
@@ -319,6 +324,7 @@ export const saveDocument = mutation({
       status: "uploaded",
       storageId: args.storageId,
       name,
+      values: args.values,
       versions: [version],
     });
     await notifySubmitted(ctx, user, args.type, period);
@@ -370,39 +376,5 @@ export const saveDraft = mutation({
       name: period ?? type,
       values,
     });
-  },
-});
-
-export const submitFill = mutation({
-  args: {
-    type: documentType,
-    period: v.optional(v.string()),
-    values: fieldValues,
-  },
-  handler: async (ctx, { type, period: raw, values }) => {
-    const user = await requireStudent(ctx);
-    const period = validatePeriod(type, raw);
-    const existing = await findDoc(ctx, user.email, type, period);
-    if (existing) {
-      if (existing.status === "approved") {
-        throw new ConvexError("This document is already approved");
-      }
-      await ctx.db.patch(existing._id, {
-        status: "uploaded",
-        values,
-        comment: undefined,
-      });
-      await notifySubmitted(ctx, user, type, period);
-      return;
-    }
-    await ctx.db.insert("coordinatorDocuments", {
-      studentEmail: user.email,
-      type,
-      period,
-      status: "uploaded",
-      name: period ?? type,
-      values,
-    });
-    await notifySubmitted(ctx, user, type, period);
   },
 });
