@@ -24,6 +24,7 @@ import { PRESS } from "@/components/admin/admin-table";
 import { DOCUMENT_TEMPLATES, type Student } from "@/constants/coordinator";
 import { ICON_WEIGHT } from "@/constants/navigation";
 import { useCoordinatorWorkspace } from "@/hooks/use-coordinator-workspace";
+import { downloadBlob } from "@/lib/coordinator-files";
 import { cn } from "@/lib/utils";
 
 const STEPS = ["Template", "Students", "Preview"] as const;
@@ -46,7 +47,8 @@ export function GenerateDocumentDialog({
   students: Student[];
   initialStudentIds?: string[];
 }) {
-  const { classes: CLASSES } = useCoordinatorWorkspace();
+  const [downloading, setDownloading] = useState(false);
+  const { classes: CLASSES, companies } = useCoordinatorWorkspace();
   const [step, setStep] = useState(0);
   const [template, setTemplate] = useState<string>(DOCUMENT_TEMPLATES[0].id);
   const [picked, setPicked] = useState<string[]>(initialStudentIds);
@@ -250,10 +252,28 @@ export function GenerateDocumentDialog({
           ) : (
             <Button
               className={PRESS}
-              onClick={() => {
-                toast.error(
-                  "Document generation requires a configured school template.",
-                );
+              disabled={downloading || !selected.length}
+              onClick={async () => {
+                if (!chosen || downloading) return;
+                setDownloading(true);
+                try {
+                  const { generateCopies } = await import(
+                    "@/lib/coordinator-copies"
+                  );
+                  const copy = await generateCopies(
+                    chosen,
+                    selected,
+                    CLASSES,
+                    companies,
+                  );
+                  downloadBlob(copy.blob, copy.name);
+                } catch {
+                  toast.error(
+                    "Could not generate the documents. Please try again.",
+                  );
+                } finally {
+                  setDownloading(false);
+                }
               }}
             >
               <DownloadSimpleIcon weight={ICON_WEIGHT} />

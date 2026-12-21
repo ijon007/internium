@@ -164,7 +164,7 @@ export function StudentDocuments() {
   const saveDocument = useMutation(api.student.saveDocument);
   const addPeriod = useMutation(api.student.addPeriod);
   const saveDraft = useMutation(api.student.saveDraft);
-  const submitFill = useMutation(api.student.submitFill);
+  const submitting = useRef(false);
 
   const [openId, setOpenId] = useState<string | null>(null);
   const open = documents.find((d) => d.id === openId) ?? null;
@@ -193,7 +193,7 @@ export function StudentDocuments() {
     representative: company?.contact ?? "",
   };
 
-  async function upload(docId: StudentDocument["id"], entryId: string | null, file: File) {
+  async function upload(docId: StudentDocument["id"], entryId: string | null, file: File, values?: FieldValues) {
     try {
       const postUrl = await generateUploadUrl();
       const result = await fetch(postUrl, {
@@ -209,7 +209,9 @@ export function StudentDocuments() {
         storageId:
           storageId as FunctionArgs<typeof api.student.saveDocument>["storageId"],
         name: file.name,
+        values,
       });
+      if (values) return true;
       toast.success("Uploaded", { description: `${file.name} was sent to your teacher for review.` });
     } catch (error) {
       studentError(error);
@@ -217,16 +219,21 @@ export function StudentDocuments() {
   }
 
   async function submitFilled(doc: StudentDocument, values: FieldValues) {
+    if (submitting.current) return;
     try {
-      await submitFill({
-        type: toConvexType(doc.id),
-        period: filling?.entryId ?? undefined,
-        values,
-      });
+      submitting.current = true;
+      const { fillDocument, WORD_MIME } = await import("@/lib/fill-document");
+      const response = await fetch(templateUrl(doc.id));
+      if (!response.ok) throw new Error("Could not load the document template");
+      const blob = await fillDocument(await response.arrayBuffer(), values);
+      const file = new File([blob], doc.label + ".docx", { type: WORD_MIME });
+      if (!(await upload(doc.id, filling?.entryId ?? null, file, values))) return;
       setFilling(null);
       toast.success("Submitted", { description: `${doc.label} was sent to your teacher for review.` });
     } catch (error) {
       studentError(error);
+    } finally {
+      submitting.current = false;
     }
   }
 
