@@ -1,6 +1,15 @@
 "use client";
 
 import { api } from "@internium/backend/convex/_generated/api";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@internium/ui/components/alert-dialog";
 import { Button } from "@internium/ui/components/button";
 import {
   DropdownMenu,
@@ -12,15 +21,17 @@ import {
 import { Input } from "@internium/ui/components/input";
 import { Progress } from "@internium/ui/components/progress";
 import {
+  BellRingingIcon,
   BriefcaseIcon,
   ChatCircleIcon,
   DotsThreeIcon,
+  FilesIcon,
   MagnifyingGlassIcon,
+  PaperPlaneTiltIcon,
   UserIcon,
   UserMinusIcon,
 } from "@phosphor-icons/react";
 import { useMutation } from "convex/react";
-import type { FunctionArgs } from "convex/server";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -30,14 +41,17 @@ import {
   AdminTableEmpty,
   CELL,
   formatDate,
+  PRESS,
 } from "@/components/admin/admin-table";
 import { AddAbsenceDialog } from "@/components/teacher/add-absence-dialog";
-import { ReviewSheet } from "@/components/teacher/review-sheet";
+import { DocumentDialog } from "@/components/teacher/document-dialog";
 import { StudentSheet } from "@/components/teacher/student-sheet";
 import { ICON_WEIGHT } from "@/constants/navigation";
 import {
   ABSENCE_THRESHOLD,
+  allDocuments,
   docsApproved,
+  hasMissingDocs,
   TEACHER_DOC_TYPES,
   type TeacherFile,
   type TeacherStudent,
@@ -57,8 +71,11 @@ function useMessage() {
 
 export function TeacherStudents() {
   const { students, classes } = useTeacherWorkspace();
-  const reviewDoc = useMutation(api.teacher.review);
   const recordAbsence = useMutation(api.teacher.addAbsence);
+  const remindMissing = useMutation(api.teacher.remindMissing);
+  const [remindIds, setRemindIds] = useState<string[] | null>(null);
+  const [sending, setSending] = useState(false);
+  const remindCount = useRetained(remindIds)?.length ?? 0;
   const [query, setQuery] = useState("");
   const [classId, setClassId] = useState("all");
   const [companyId, setCompanyId] = useState("all");
@@ -80,18 +97,7 @@ export function TeacherStudents() {
     ),
   ];
 
-  const docItems = shown
-    ? shown.files
-        .filter((file) => file.status !== "generated")
-        .map((file) => ({ key: file.id, student: shown, file }))
-    : [];
-  const reviewing = docItems.find((i) => i.file.id === fileId) ?? null;
-  const shownReview = useRetained(reviewing);
-  const reviewIndex = shownReview
-    ? docItems.findIndex((i) => i.file.id === shownReview.file.id)
-    : -1;
-  const prevDoc = docItems[reviewIndex - 1];
-  const nextDoc = reviewIndex >= 0 ? docItems[reviewIndex + 1] : undefined;
+  const openDoc = allDocuments(students).find((i) => i.key === fileId) ?? null;
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -114,6 +120,27 @@ export function TeacherStudents() {
           : s.absences.length > ABSENCE_THRESHOLD)),
   );
 
+  const missing = visible.filter(hasMissingDocs);
+
+  function sendReminder() {
+    if (!remindIds) return;
+    setSending(true);
+    remindMissing({ studentIds: remindIds })
+      .then((sent) => {
+        if (sent > 0)
+          toast.success("Reminder sent", {
+            description: `${sent} ${sent === 1 ? "student" : "students"} notified`,
+          });
+        else
+          toast.error("Nobody was notified", {
+            description:
+              "No active account, or document notifications are off.",
+          });
+        setRemindIds(null);
+      }, teacherError)
+      .finally(() => setSending(false));
+  }
+
   function open(s: TeacherStudent, nextTab = "info") {
     setTab(nextTab);
     setOpenId(s.id);
@@ -123,6 +150,17 @@ export function TeacherStudents() {
     <AdminPage
       title="My Students"
       description="Placements, document progress, and absences."
+      actions={
+        <Button
+          variant="outline"
+          className={PRESS}
+          disabled={missing.length === 0}
+          onClick={() => setRemindIds(missing.map((s) => s.id))}
+        >
+          <BellRingingIcon weight={ICON_WEIGHT} />
+          Remind missing
+        </Button>
+      }
     >
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-48 flex-1">
@@ -188,6 +226,8 @@ export function TeacherStudents() {
         {visible.map((s) => {
           const done = docsApproved(s);
           const over = s.absences.length > ABSENCE_THRESHOLD;
+          const firstDoc =
+            s.files.find((f) => f.status === "uploaded") ?? s.files.at(-1);
           return (
             <tr
               key={s.id}
@@ -199,15 +239,25 @@ export function TeacherStudents() {
               <td className={CELL}>{s.companyName || "—"}</td>
               <td className={CELL}>{s.mentor?.name ?? "—"}</td>
               <td className={CELL}>
-                <div className="flex items-center gap-2">
-                  <span className="w-6 text-muted-foreground tabular-nums">
+                <button
+                  type="button"
+                  disabled={!firstDoc}
+                  title={firstDoc ? "Open documents" : "Nothing submitted yet"}
+                  aria-label={`Open documents of ${s.name}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (firstDoc) setFileId(firstDoc.id);
+                  }}
+                  className="-mx-2 flex items-center gap-2 rounded-md px-2 py-1 transition-colors enabled:hover:bg-muted"
+                >
+                  <span className="w-6 text-left text-muted-foreground tabular-nums">
                     {done}/{TEACHER_DOC_TYPES.length}
                   </span>
                   <Progress
                     value={(done / TEACHER_DOC_TYPES.length) * 100}
                     className="w-16"
                   />
-                </div>
+                </button>
               </td>
               <td
                 className={cn(
@@ -248,6 +298,20 @@ export function TeacherStudents() {
                       <UserIcon weight={ICON_WEIGHT} />
                       Open
                     </DropdownMenuItem>
+                    <DropdownMenuItem
+                      disabled={!firstDoc}
+                      onClick={() => firstDoc && setFileId(firstDoc.id)}
+                    >
+                      <FilesIcon weight={ICON_WEIGHT} />
+                      View documents
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      disabled={!hasMissingDocs(s)}
+                      onClick={() => setRemindIds([s.id])}
+                    >
+                      <BellRingingIcon weight={ICON_WEIGHT} />
+                      Remind about documents
+                    </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => setAbsenceFor(s.id)}>
                       <UserMinusIcon weight={ICON_WEIGHT} />
                       Add absence
@@ -278,39 +342,39 @@ export function TeacherStudents() {
           student={shown}
           tab={tab}
           onTabChange={setTab}
-          onClose={() => {
-            setOpenId(null);
-            setFileId(null);
-          }}
+          onClose={() => setOpenId(null)}
           onOpenDocument={(file: TeacherFile) => setFileId(file.id)}
           onAddAbsence={() => setAbsenceFor(shown.id)}
           onMessage={message}
         />
       ) : null}
-      {shownReview ? (
-        <ReviewSheet
-          open={reviewing !== null && openStudent !== null}
-          item={shownReview}
-          index={Math.max(reviewIndex, 0)}
-          total={docItems.length}
-          onPrev={prevDoc ? () => setFileId(prevDoc.file.id) : undefined}
-          onNext={nextDoc ? () => setFileId(nextDoc.file.id) : undefined}
-          onClose={() => setFileId(null)}
-          onReview={(action, comment) => {
-            reviewDoc({
-              id: shownReview.file.id as FunctionArgs<
-                typeof api.teacher.review
-              >["id"],
-              action,
-              comment,
-            }).then(() => {
-              toast.success(action === "approved" ? "Approved" : "Returned", {
-                description: `${shownReview.file.label} · ${shownReview.student.name}`,
-              });
-            }, teacherError);
-          }}
-        />
-      ) : null}
+      <DocumentDialog
+        item={openDoc}
+        onSelect={setFileId}
+        onClose={() => setFileId(null)}
+      />
+
+      <AlertDialog
+        open={remindIds !== null}
+        onOpenChange={(o) => !o && setRemindIds(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Send reminder?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {remindCount} {remindCount === 1 ? "student" : "students"} will
+              get a notification listing their missing documents.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <Button className={PRESS} disabled={sending} onClick={sendReminder}>
+              <PaperPlaneTiltIcon weight={ICON_WEIGHT} />
+              Send reminder
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AddAbsenceDialog
         open={absenceStudent !== null}

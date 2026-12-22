@@ -66,7 +66,7 @@ function clip(text: string, max: number) {
  * Sends an in-app notification to each user, skipping inactive accounts and
  * anyone who turned that category off in Settings → Notifications. When a key
  * is given, an existing row with the same key is refreshed instead of adding
- * another one.
+ * another one. Returns how many people were notified.
  */
 export async function notifyUsers(
   ctx: MutationCtx,
@@ -75,6 +75,7 @@ export async function notifyUsers(
   options: { except?: Id<"users"> } = {},
 ) {
   const seen = new Set<Id<"users">>();
+  let sent = 0;
   for (const recipient of recipients) {
     if (!recipient) continue;
     const user =
@@ -110,7 +111,9 @@ export async function notifyUsers(
         userId: user._id,
         key: input.key,
       });
+    sent++;
   }
+  return sent;
 }
 
 export async function usersByEmail(

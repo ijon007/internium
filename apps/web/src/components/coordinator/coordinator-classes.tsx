@@ -12,6 +12,7 @@ import {
 } from "@internium/ui/components/alert-dialog";
 import { Badge } from "@internium/ui/components/badge";
 import { Button } from "@internium/ui/components/button";
+import { Checkbox } from "@internium/ui/components/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -43,6 +44,7 @@ import {
   CheckIcon,
   ExportIcon,
   GraduationCapIcon,
+  MagnifyingGlassIcon,
   PlusIcon,
 } from "@phosphor-icons/react";
 import { useMutation } from "convex/react";
@@ -350,13 +352,17 @@ function ClassSheet({
   onPromote: () => void;
 }) {
   const readOnly = group.archived;
-  const { teachers: TEACHERS } = useCoordinatorWorkspace();
+  const { teachers: TEACHERS, classes } = useCoordinatorWorkspace();
+  const classNames = new Map<string, string>(
+    classes.map((c) => [c.id, c.name]),
+  );
   const teacherName = (id: string) =>
     TEACHERS.find((teacher) => teacher.id === id)?.name ?? "—";
   const [name, setName] = useState(group.name);
   const [year, setYear] = useState(group.year);
   const [teacherIds, setTeacherIds] = useState(group.teacherIds);
   const [promoting, setPromoting] = useState(false);
+  const [addingStudents, setAddingStudents] = useState(false);
   const final = isFinal(group);
 
   useEffect(() => {
@@ -461,41 +467,15 @@ function ClassSheet({
             count={members.length}
             action={
               readOnly ? null : (
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    render={
-                      <Button variant="ghost" size="sm" className={PRESS} />
-                    }
-                  >
-                    <PlusIcon weight="bold" />
-                    Add students
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="min-w-48">
-                    {others.length === 0 ? (
-                      <p className="px-2 py-1 text-xs text-muted-foreground">
-                        Everyone is already here.
-                      </p>
-                    ) : (
-                      others.map((s) => (
-                        <DropdownMenuCheckboxItem
-                          key={s.id}
-                          checked={false}
-                          onCheckedChange={() => {
-                            void onAddStudents([s.id]).then(
-                              () =>
-                                toast.success(
-                                  `${s.name} added to ${group.name}`,
-                                ),
-                              coordinatorError,
-                            );
-                          }}
-                        >
-                          {s.name}
-                        </DropdownMenuCheckboxItem>
-                      ))
-                    )}
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className={PRESS}
+                  onClick={() => setAddingStudents(true)}
+                >
+                  <PlusIcon weight="bold" />
+                  Add students
+                </Button>
               )
             }
           >
@@ -558,6 +538,16 @@ function ClassSheet({
         </SheetFooter>
       </SheetContent>
 
+      {addingStudents ? (
+        <AddStudentsDialog
+          group={group}
+          others={others}
+          classNameOf={(id) => classNames.get(id) ?? "No class"}
+          onClose={() => setAddingStudents(false)}
+          onAdd={onAddStudents}
+        />
+      ) : null}
+
       <AlertDialog open={promoting} onOpenChange={setPromoting}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -591,5 +581,147 @@ function ClassSheet({
         </AlertDialogContent>
       </AlertDialog>
     </Sheet>
+  );
+}
+
+function AddStudentsDialog({
+  group,
+  others,
+  classNameOf,
+  onClose,
+  onAdd,
+}: {
+  group: ClassGroup;
+  others: ReturnType<typeof useCoordinatorWorkspace>["students"];
+  classNameOf: (id: string) => string;
+  onClose: () => void;
+  onAdd: (ids: string[]) => Promise<unknown>;
+}) {
+  const [query, setQuery] = useState("");
+  const [picked, setPicked] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+  const q = query.trim().toLowerCase();
+  const matches = others.filter(
+    (s) =>
+      s.name.toLowerCase().includes(q) || s.email.toLowerCase().includes(q),
+  );
+
+  function save() {
+    if (picked.length === 0 || saving) return;
+    setSaving(true);
+    void onAdd(picked)
+      .then(() => {
+        toast.success(
+          picked.length === 1
+            ? `Student added to ${group.name}`
+            : `${picked.length} students added to ${group.name}`,
+        );
+        onClose();
+      }, coordinatorError)
+      .finally(() => setSaving(false));
+  }
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !saving) onClose();
+      }}
+    >
+      <DialogContent className="sm:max-w-sm">
+        <div className="flex flex-col gap-4">
+          <DialogHeader>
+            <DialogTitle>Add students to {group.name}</DialogTitle>
+            <DialogDescription>
+              Students in another class move here.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="relative">
+            <MagnifyingGlassIcon
+              weight={ICON_WEIGHT}
+              className="-translate-y-1/2 absolute top-1/2 left-2.5 size-3.5 text-muted-foreground"
+            />
+            <Input
+              autoFocus
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && matches.length === 1 && matches[0]) {
+                  const id = matches[0].id;
+                  setPicked((cur) => (cur.includes(id) ? cur : [...cur, id]));
+                }
+              }}
+              placeholder="Search by name or email"
+              aria-label="Search students"
+              className="pl-8"
+            />
+          </div>
+          <ul className="-mx-1 max-h-64 overflow-y-auto px-1">
+            {matches.length === 0 ? (
+              <li className="px-2 py-3 text-center text-muted-foreground">
+                {others.length === 0
+                  ? "Everyone is already here."
+                  : "No students match."}
+              </li>
+            ) : (
+              matches.map((s) => {
+                const checked = picked.includes(s.id);
+                return (
+                  <li key={s.id}>
+                    <label
+                      htmlFor={`add-student-${s.id}`}
+                      className={cn(
+                        SHEET_ROW,
+                        "cursor-pointer gap-3",
+                        checked && "bg-muted",
+                      )}
+                    >
+                      <Checkbox
+                        id={`add-student-${s.id}`}
+                        checked={checked}
+                        onCheckedChange={(on) =>
+                          setPicked((cur) =>
+                            on
+                              ? [...cur, s.id]
+                              : cur.filter((id) => id !== s.id),
+                          )
+                        }
+                      />
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="truncate font-medium">{s.name}</span>
+                        <span className="truncate text-muted-foreground">
+                          {s.email}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-muted-foreground">
+                        {s.classId ? classNameOf(s.classId) : "No class"}
+                      </span>
+                    </label>
+                  </li>
+                );
+              })
+            )}
+          </ul>
+          <DialogFooter>
+            <Button
+              variant="ghost"
+              className={PRESS}
+              disabled={saving}
+              onClick={onClose}
+            >
+              Cancel
+            </Button>
+            <Button
+              className={PRESS}
+              disabled={picked.length === 0 || saving}
+              onClick={save}
+            >
+              <PlusIcon weight="bold" />
+              {picked.length > 0 ? `Add ${picked.length}` : "Add"}
+            </Button>
+          </DialogFooter>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

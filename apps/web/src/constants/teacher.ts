@@ -26,6 +26,8 @@ export type TeacherClass = { id: string; name: string; year: string };
 export type TeacherAbsence = {
   id: string;
   date: string;
+  hours: number;
+  excused: boolean;
   reason: string;
   recordedBy: "Teacher" | "Business mentor";
   recorder: string;
@@ -44,7 +46,7 @@ export type ReviewComment = {
   author: string;
   date: string;
   body: string;
-  action: "returned" | "approved";
+  action: "returned" | "approved" | "commented";
 };
 
 export type TeacherFile = {
@@ -98,6 +100,11 @@ export function typeStatus(
     return "approved";
   return "missing";
 }
+
+/** True when a document type has no file yet, or a started month or week was never submitted. */
+export const hasMissingDocs = (s: TeacherStudent) =>
+  s.files.some((file) => file.status === "generated") ||
+  TEACHER_DOC_TYPES.some((t) => !s.files.some((file) => file.type === t.id));
 
 export function allDocuments(students: TeacherStudent[]): ReviewItem[] {
   return students.flatMap((student) =>

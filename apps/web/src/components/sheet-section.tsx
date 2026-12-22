@@ -1,8 +1,19 @@
+import {
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@internium/ui/components/accordion";
 import { cn } from "@internium/ui/lib/utils";
 import type { ReactNode } from "react";
 
 /** Scrollable sheet body with consistent padding and soft scroll-edge fades. */
-export function SheetBody({ className, children }: { className?: string; children: ReactNode }) {
+export function SheetBody({
+  className,
+  children,
+}: {
+  className?: string;
+  children: ReactNode;
+}) {
   return (
     <div
       className={cn(
@@ -36,13 +47,46 @@ export function SheetSection({
         <h3 className="font-medium text-muted-foreground text-xs">
           {title}
           {count !== undefined ? (
-            <span className="ml-1.5 tabular-nums text-muted-foreground/70">{count}</span>
+            <span className="ml-1.5 tabular-nums text-muted-foreground/70">
+              {count}
+            </span>
           ) : null}
         </h3>
         {action}
       </div>
       {children}
     </section>
+  );
+}
+
+/** A SheetSection that folds. Place inside an `Accordion`; `value` identifies it. */
+export function SheetAccordionSection({
+  value,
+  title,
+  count,
+  children,
+}: {
+  value: string;
+  title: string;
+  count?: number;
+  children: ReactNode;
+}) {
+  return (
+    <AccordionItem value={value}>
+      <AccordionTrigger className="h-6 font-medium text-muted-foreground text-xs hover:text-foreground">
+        <span>
+          {title}
+          {count !== undefined ? (
+            <span className="ml-1.5 tabular-nums text-muted-foreground/70">
+              {count}
+            </span>
+          ) : null}
+        </span>
+      </AccordionTrigger>
+      <AccordionContent className="flex flex-col gap-2 pt-2">
+        {children}
+      </AccordionContent>
+    </AccordionItem>
   );
 }
 

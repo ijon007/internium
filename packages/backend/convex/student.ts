@@ -210,6 +210,14 @@ export const workspace = query({
           status: file.status,
           name: file.name,
           comment: file.comment,
+          comments: (file.reviews ?? [])
+            .map((item) => ({
+              id: String(item.createdAt),
+              author: item.author,
+              date: new Date(item.createdAt).toISOString().slice(0, 10),
+              body: item.body,
+            }))
+            .reverse(),
           deadline: file.deadline,
           updatedAt: new Date(
             file.versions?.[0]?.createdAt ?? file._creationTime,

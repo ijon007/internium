@@ -1,11 +1,7 @@
 "use client";
 
-import { api } from "@internium/backend/convex/_generated/api";
 import { CheckCircleIcon } from "@phosphor-icons/react";
-import { useMutation } from "convex/react";
-import type { FunctionArgs } from "convex/server";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 import {
   AdminDropdown,
   AdminPage,
@@ -16,12 +12,10 @@ import {
 } from "@/components/admin/admin-table";
 import { StatusBadge } from "@/components/status-badge";
 import { DocTypeTile } from "@/components/student/student-documents";
-import { ReviewSheet } from "@/components/teacher/review-sheet";
+import { DocumentDialog } from "@/components/teacher/document-dialog";
 import { ICON_WEIGHT } from "@/constants/navigation";
 import { allDocuments, TEACHER_DOC_TYPES } from "@/constants/teacher";
-import { useRetained } from "@/hooks/use-retained";
 import { useTeacherWorkspace } from "@/hooks/use-teacher-workspace";
-import { teacherError } from "@/lib/teacher-error";
 import { cn } from "@/lib/utils";
 
 type StatusFilter = "uploaded" | "returned" | "approved" | "all";
@@ -35,7 +29,6 @@ const STATUS_ITEMS: { value: StatusFilter; label: string }[] = [
 
 export function TeacherDocuments() {
   const { students, classes } = useTeacherWorkspace();
-  const reviewDoc = useMutation(api.teacher.review);
   const [status, setStatus] = useState<StatusFilter>("uploaded");
   const [type, setType] = useState("all");
   const [classId, setClassId] = useState("all");
@@ -58,30 +51,17 @@ export function TeacherDocuments() {
       (a.file.uploadedAt ?? "").localeCompare(b.file.uploadedAt ?? ""),
     );
 
-  const all = allDocuments(students);
-  const openItem = all.find((i) => i.key === openKey) ?? null;
-  const shown = useRetained(openItem);
-  const keys = visible.map((i) => i.key);
-  const index = shown ? keys.indexOf(shown.key) : -1;
-  const prevKey = index > 0 ? keys[index - 1] : undefined;
-  const nextKey = index >= 0 ? keys[index + 1] : keys[0];
+  const openItem =
+    allDocuments(students).find((i) => i.key === openKey) ?? null;
 
-  function review(action: "approved" | "returned", comment: string) {
-    if (!shown) return;
-    const name = shown.student.name;
-    const label = shown.file.label;
-    const leaves = status !== "all" && status !== action;
-    const after = nextKey ?? (leaves ? prevKey : undefined);
-    reviewDoc({
-      id: shown.file.id as FunctionArgs<typeof api.teacher.review>["id"],
-      action,
-      comment,
-    }).then(() => {
-      toast.success(action === "approved" ? "Approved" : "Returned", {
-        description: `${label} · ${name}${action === "returned" ? " — sent back with your comment" : ""}`,
-      });
-      setOpenKey(after ?? (leaves ? null : shown.key));
-    }, teacherError);
+  /** Next waiting document in this list, finishing the current student first. */
+  function openNext() {
+    const waiting = visible.filter(
+      (i) => i.file.status === "uploaded" && i.key !== openKey,
+    );
+    const next =
+      waiting.find((i) => i.student.id === openItem?.student.id) ?? waiting[0];
+    if (next) setOpenKey(next.key);
   }
 
   return (
@@ -178,22 +158,12 @@ export function TeacherDocuments() {
         ))}
       </AdminTable>
 
-      {shown ? (
-        <ReviewSheet
-          open={openItem !== null}
-          item={shown}
-          index={Math.max(index, 0)}
-          total={Math.max(keys.length, 1)}
-          onPrev={prevKey ? () => setOpenKey(prevKey) : undefined}
-          onNext={
-            nextKey && nextKey !== shown.key
-              ? () => setOpenKey(nextKey)
-              : undefined
-          }
-          onClose={() => setOpenKey(null)}
-          onReview={review}
-        />
-      ) : null}
+      <DocumentDialog
+        item={openItem}
+        onSelect={setOpenKey}
+        onClose={() => setOpenKey(null)}
+        onReviewed={openNext}
+      />
     </AdminPage>
   );
 }

@@ -1,4 +1,5 @@
 import type {
+  DocComment,
   DocEntry,
   StudentDocStatus,
   StudentDocument,
@@ -66,6 +67,7 @@ export type StudentFileView = {
   status: Exclude<StudentDocStatus, "missing">;
   name: string;
   comment?: string;
+  comments: DocComment[];
   deadline?: string;
   updatedAt: string;
   values?: Record<string, string | boolean>;
@@ -102,6 +104,43 @@ export function periodLabel(kind: "month" | "week", period: string) {
   return period;
 }
 
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** The month (`2026-10`) or ISO week (`2026-W43`) a date falls in. */
+export function periodOf(kind: "month" | "week", date: Date) {
+  const year = date.getFullYear();
+  const month = date.getMonth();
+  if (kind === "month") return `${year}-${pad(month + 1)}`;
+  // An ISO week belongs to the year of its Thursday.
+  const thursday = new Date(
+    year,
+    month,
+    date.getDate() + 4 - (date.getDay() || 7),
+  );
+  const isoYear = thursday.getFullYear();
+  const dayOfYear =
+    (Date.UTC(isoYear, thursday.getMonth(), thursday.getDate()) -
+      Date.UTC(isoYear, 0, 1)) /
+    86_400_000;
+  return `${isoYear}-W${pad(Math.floor(dayOfYear / 7) + 1)}`;
+}
+
+/** Weeks whose Thursday is in the month, so every week is listed under exactly one month. */
+export function weeksOfMonth(year: number, month: number) {
+  const weeks: { period: string; start: Date; end: Date }[] = [];
+  const days = new Date(year, month + 1, 0).getDate();
+  for (let day = 1; day <= days; day++) {
+    const date = new Date(year, month, day);
+    if (date.getDay() !== 4) continue;
+    weeks.push({
+      period: periodOf("week", date),
+      start: new Date(year, month, day - 3),
+      end: new Date(year, month, day + 3),
+    });
+  }
+  return weeks;
+}
+
 export function rollupStatus(statuses: StudentDocStatus[]): StudentDocStatus {
   if (statuses.length === 0) return "missing";
   if (statuses.includes("returned")) return "returned";
@@ -115,6 +154,19 @@ function versionsOf(file: StudentFileView) {
   return file.versions.filter((v) => v.url);
 }
 
+/** Older rows only stored the latest return comment, without an author. */
+function commentsOf(file: StudentFileView): DocComment[] {
+  if (file.comments.length > 0 || !file.comment) return file.comments;
+  return [
+    {
+      id: "comment",
+      author: "Teacher",
+      date: file.updatedAt,
+      body: file.comment,
+    },
+  ];
+}
+
 function entryFrom(
   kind: "month" | "week",
   file: StudentFileView,
@@ -126,6 +178,7 @@ function entryFrom(
     status: file.status,
     updatedAt: file.updatedAt,
     comment: file.comment,
+    comments: commentsOf(file),
     versions: versionsOf(file),
     values: file.values,
   };
@@ -162,6 +215,7 @@ export function buildStudentDocuments(
         deadline,
         hasGenerated: true,
         comment: returned?.comment,
+        comments: [],
         versions: [],
         entries,
       };
@@ -176,6 +230,7 @@ export function buildStudentDocuments(
       deadline: file?.deadline,
       hasGenerated: true,
       comment: file?.comment,
+      comments: file ? commentsOf(file) : [],
       versions: file ? versionsOf(file) : [],
       values: file?.values,
     };

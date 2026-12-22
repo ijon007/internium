@@ -13,14 +13,8 @@ import {
   DropdownMenuTrigger,
 } from "@internium/ui/components/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@internium/ui/components/popover";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetTitle,
-} from "@internium/ui/components/sheet";
-import { CaretDownIcon, EraserIcon, PaperPlaneTiltIcon, XIcon } from "@phosphor-icons/react";
+import { SheetDescription, SheetFooter, SheetTitle } from "@internium/ui/components/sheet";
+import { ArrowLeftIcon, CaretDownIcon, EraserIcon, PaperPlaneTiltIcon } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { PRESS } from "@/components/admin/admin-table";
 import {
@@ -32,7 +26,7 @@ import {
 } from "@/constants/document-fields";
 import type { StudentDocument } from "@/constants/student";
 import { ParsedTemplate } from "@/components/documents/parsed-template";
-import { useRetained } from "@/hooks/use-retained";
+import { templateUrl } from "@/lib/student-documents";
 import { cn } from "@/lib/utils";
 
 /** Underline-only control sitting on the text baseline: dashed while empty, solid once filled (payment-tracking). */
@@ -50,71 +44,47 @@ const PAPER = cn(
   "[&_p]:my-1.5",
 );
 
-function initialValues(doc: StudentDocument, prefill: FieldValues): FieldValues {
-  return { ...prefill, ...doc.values };
-}
-
-/** In-app filling of a generated document: the template is drawn as paper with inline blanks. */
-export function DocumentFillSheet({
-  doc,
-  prefill = {},
-  onClose,
+/** In-app filling of a document, inside the sheet that opened it: drawn as paper with inline blanks. */
+export function DocumentFillForm({
+  id,
+  title,
+  initial,
+  busy,
+  onChange,
+  onBack,
   onSubmit,
-  onSaveDraft,
 }: {
-  doc: StudentDocument | null;
-  prefill?: FieldValues;
-  onClose: () => void;
-  onSubmit: (doc: StudentDocument, values: FieldValues) => void;
-  onSaveDraft?: (doc: StudentDocument, values: FieldValues) => void;
+  id: StudentDocument["id"];
+  title: string;
+  initial: FieldValues;
+  busy: boolean;
+  /** Every edit, so the owner can keep a draft however the form is left. */
+  onChange: (values: FieldValues) => void;
+  onBack: () => void;
+  onSubmit: (values: FieldValues) => void;
 }) {
-  const shown = useRetained(doc);
-  return (
-    <Sheet open={doc !== null} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent showCloseButton={false} className="gap-0 data-[side=right]:sm:max-w-[min(900px,90vw)]">
-        {shown ? (
-          <FillForm
-            key={`${shown.id}-${Object.keys(shown.values ?? {}).length}`}
-            doc={shown}
-            prefill={prefill}
-            onClose={onClose}
-            onSubmit={onSubmit}
-            onSaveDraft={onSaveDraft}
-          />
-        ) : null}
-      </SheetContent>
-    </Sheet>
-  );
-}
-
-function FillForm({
-  doc,
-  prefill,
-  onClose,
-  onSubmit,
-  onSaveDraft,
-}: {
-  doc: StudentDocument;
-  prefill: FieldValues;
-  onClose: () => void;
-  onSubmit: (doc: StudentDocument, values: FieldValues) => void;
-  onSaveDraft?: (doc: StudentDocument, values: FieldValues) => void;
-}) {
-  const schema = DOCUMENT_FIELDS[doc.id];
-  const [values, setValues] = useState<FieldValues>(() => initialValues(doc, prefill));
+  const schema = DOCUMENT_FIELDS[id];
+  const [values, setValues] = useState<FieldValues>(initial);
   const [tried, setTried] = useState(false);
   const all = schema.sections.flatMap((s) => s.fields);
   const fields = new Map(all.map((f) => [f.id, f]));
   const required = all.filter((f) => f.required);
   const done = required.filter((f) => isFilled(f, values[f.id])).length;
   const complete = done === required.length;
-  const set = (id: string, v: FieldValue) => setValues((cur) => ({ ...cur, [id]: v }));
+  const set = (fieldId: string, v: FieldValue) => {
+    const next = { ...values, [fieldId]: v };
+    setValues(next);
+    onChange(next);
+  };
 
   return (
     <>
-      <header className="flex shrink-0 items-center gap-3 py-2.5 pr-2.5 pl-4">
+      <header className="flex shrink-0 items-center gap-2 py-2.5 pr-12 pl-2.5">
+        <Button variant="ghost" size="icon" aria-label="Back" className={PRESS} onClick={onBack}>
+          <ArrowLeftIcon weight="bold" />
+        </Button>
         <div className="flex min-w-0 flex-1 flex-col">
-          <SheetTitle className="truncate text-sm leading-tight font-medium tracking-tight">Fill in {doc.label}</SheetTitle>
+          <SheetTitle className="truncate text-sm leading-tight font-medium tracking-tight">{title}</SheetTitle>
           <SheetDescription className="text-[11px] tabular-nums">
             {done} of {required.length} required fields
           </SheetDescription>
@@ -125,24 +95,21 @@ function FillForm({
             style={{ width: `${required.length ? (done / required.length) * 100 : 100}%` }}
           />
         </div>
-        <Button variant="ghost" size="icon-sm" aria-label="Close" className={PRESS} onClick={onClose}>
-          <XIcon weight="bold" />
-        </Button>
       </header>
 
       <div className="min-h-0 flex-1 overflow-auto bg-muted/50 px-6 py-6">
         <article className={PAPER}>
           <ParsedTemplate
-            url={`/templates/${doc.id}.docx`}
-            renderBlank={(id) => {
-              const f = fields.get(id);
-              if (!f) return `{{${id}}}`;
+            url={templateUrl(id)}
+            renderBlank={(fieldId) => {
+              const f = fields.get(fieldId);
+              if (!f) return `{{${fieldId}}}`;
               return (
                 <InlineBlank
                   field={f}
-                  value={values[id]}
-                  invalid={tried && !!f.required && !isFilled(f, values[id])}
-                  onChange={(v) => set(id, v)}
+                  value={values[fieldId]}
+                  invalid={tried && !!f.required && !isFilled(f, values[fieldId])}
+                  onChange={(v) => set(fieldId, v)}
                 />
               );
             }}
@@ -150,30 +117,20 @@ function FillForm({
         </article>
       </div>
 
-      <SheetFooter className="flex-row items-center">
+      <SheetFooter>
         <span className="mr-auto text-[11px] text-muted-foreground">
-          {tried && !complete ? "Fill the highlighted fields to submit." : "Drafts are kept until you submit."}
+          {tried && !complete ? "Fill the highlighted fields to submit." : "Your draft is saved when you leave."}
         </span>
         <Button
-          variant="ghost"
           className={PRESS}
-          onClick={() => {
-            onSaveDraft?.(doc, values);
-            onClose();
-          }}
-        >
-          Save draft
-        </Button>
-        <Button
-          className={PRESS}
+          disabled={busy}
           onClick={() => {
             setTried(true);
-            if (!complete) return;
-            onSubmit(doc, values);
+            if (complete) onSubmit(values);
           }}
         >
           <PaperPlaneTiltIcon weight={ICON_WEIGHT} />
-          Submit
+          {busy ? "Submitting…" : "Submit"}
         </Button>
       </SheetFooter>
     </>
