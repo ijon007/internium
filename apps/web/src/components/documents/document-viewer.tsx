@@ -4,6 +4,7 @@ import { ICON_WEIGHT } from "@/constants/navigation";
 import { Button } from "@internium/ui/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@internium/ui/components/dialog";
 import {
+  ArrowLeftIcon,
   DownloadSimpleIcon,
   FileDocIcon,
   FilePdfIcon,
@@ -58,11 +59,14 @@ export function DocumentReader({
   file,
   closing = false,
   onClose,
+  onBack,
   actions,
 }: {
   file: ViewerFile;
   closing?: boolean;
   onClose?: () => void;
+  /** Shows a back button when the reader replaces another view in the same dialog. */
+  onBack?: () => void;
   actions?: ReactNode;
 }) {
   const Title = onClose ? DialogTitle : "span";
@@ -98,6 +102,11 @@ export function DocumentReader({
   return (
     <>
       <header className="flex shrink-0 items-center gap-2.5 py-2.5 pr-2.5 pl-4">
+        {onBack ? (
+          <Button variant="ghost" size="icon" aria-label="Back" className={cn(PRESS, "-ml-1.5")} onClick={onBack}>
+            <ArrowLeftIcon weight="bold" />
+          </Button>
+        ) : null}
         <span className="flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-muted">
           <Icon weight={ICON_WEIGHT} className="size-4 text-muted-foreground" />
         </span>
