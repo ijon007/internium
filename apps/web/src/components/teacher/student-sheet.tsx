@@ -19,7 +19,11 @@ import { ChatCircleIcon, PlusIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import { AbsencePanel } from "@/components/absence-panel";
 import { PRESS } from "@/components/admin/admin-table";
-import { SHEET_LIST, SheetBody, SheetSection } from "@/components/sheet-section";
+import {
+  SHEET_LIST,
+  SheetBody,
+  SheetSection,
+} from "@/components/sheet-section";
 import { StudentDocumentList } from "@/components/teacher/student-document-list";
 import { ICON_WEIGHT } from "@/constants/navigation";
 import type { TeacherFile, TeacherStudent } from "@/constants/teacher";

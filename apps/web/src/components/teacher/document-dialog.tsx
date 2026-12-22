@@ -70,7 +70,9 @@ export function DocumentDialog({
           </DialogTitle>
           <DialogDescription>
             {student.name} · {student.className || "—"}
-            {file.uploadedAt ? ` · Uploaded ${formatDate(file.uploadedAt)}` : ""}
+            {file.uploadedAt
+              ? ` · Uploaded ${formatDate(file.uploadedAt)}`
+              : ""}
           </DialogDescription>
         </DialogHeader>
         <div className="grid min-h-0 flex-1 overflow-y-auto md:grid-cols-[15rem_minmax(0,1fr)_17rem] md:grid-rows-[minmax(0,1fr)] md:overflow-hidden">

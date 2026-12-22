@@ -1,6 +1,10 @@
 "use client";
 
-import { SHEET_LIST, SHEET_ROW, SheetSection } from "@/components/sheet-section";
+import {
+  SHEET_LIST,
+  SHEET_ROW,
+  SheetSection,
+} from "@/components/sheet-section";
 import { StatusBadge } from "@/components/status-badge";
 import {
   TEACHER_DOC_TYPES,

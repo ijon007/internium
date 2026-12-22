@@ -759,175 +759,171 @@ function StudentSheet({
   );
   const placement = company(student.companyId);
   return (
-    <>
-      <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
-        <SheetContent>
-          <SheetHeader>
-            <SheetTitle>{student.name}</SheetTitle>
-            <SheetDescription>
-              {group?.name ?? "—"} · {placement?.name ?? "Unassigned"}
-            </SheetDescription>
-          </SheetHeader>
+    <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
+      <SheetContent>
+        <SheetHeader>
+          <SheetTitle>{student.name}</SheetTitle>
+          <SheetDescription>
+            {group?.name ?? "—"} · {placement?.name ?? "Unassigned"}
+          </SheetDescription>
+        </SheetHeader>
 
-          <Tabs
-            defaultValue="info"
-            className="flex min-h-0 flex-1 flex-col gap-0"
-          >
-            <TabsList className="mx-5 mb-2 self-start">
-              <TabsTrigger value="info">Info</TabsTrigger>
-              <TabsTrigger value="documents">Documents</TabsTrigger>
-              <TabsTrigger value="absences">Absences</TabsTrigger>
-            </TabsList>
+        <Tabs
+          defaultValue="info"
+          className="flex min-h-0 flex-1 flex-col gap-0"
+        >
+          <TabsList className="mx-5 mb-2 self-start">
+            <TabsTrigger value="info">Info</TabsTrigger>
+            <TabsTrigger value="documents">Documents</TabsTrigger>
+            <TabsTrigger value="absences">Absences</TabsTrigger>
+          </TabsList>
 
-            <TabsContent value="info" className="min-h-0 flex-1">
-              <SheetBody>
-                <SheetSection title="Contact">
-                  <div className={SHEET_LIST}>
-                    <InfoRow label="Email" value={student.email} />
-                    <InfoRow label="Phone" value={student.phone} />
-                    <InfoRow
-                      label="Birth date"
-                      value={
-                        student.birthDate ? formatDate(student.birthDate) : ""
-                      }
-                    />
-                  </div>
-                </SheetSection>
-                <SheetSection
-                  title="Placement"
-                  action={
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className={PRESS}
-                      onClick={onAssign}
-                    >
-                      <BuildingsIcon weight={ICON_WEIGHT} />
-                      {placement ? "Change" : "Assign company"}
-                    </Button>
-                  }
-                >
-                  <div className={SHEET_LIST}>
-                    <InfoRow
-                      label="Class"
-                      value={group ? `${group.name} · ${group.year}` : ""}
-                    />
-                    {group && !group.archived && teacherOptions.length > 0 ? (
-                      <div className="flex items-center justify-between gap-3 px-3 py-2">
-                        <span className="text-muted-foreground">
-                          Mentor teacher
-                        </span>
-                        <AdminDropdown
-                          label="Mentor teacher"
-                          value={assignedTeacher?.id ?? ""}
-                          items={[
-                            { value: "", label: "Unassigned" },
-                            ...teacherOptions.map((teacher) => ({
-                              value: teacher.id,
-                              label: teacher.name,
-                            })),
-                          ]}
-                          onChange={(value) => {
-                            const teacher = teacherOptions.find(
-                              (teacher) => teacher.id === value,
-                            );
-                            void assignTeacher({
-                              studentId: student.id,
-                              teacherId: teacher?.id,
-                            }).then(
-                              () =>
-                                toast.success(
-                                  teacher
-                                    ? "Mentor teacher assigned"
-                                    : "Mentor teacher cleared",
-                                ),
-                              coordinatorError,
-                            );
-                          }}
-                        />
-                      </div>
-                    ) : (
-                      <InfoRow
+          <TabsContent value="info" className="min-h-0 flex-1">
+            <SheetBody>
+              <SheetSection title="Contact">
+                <div className={SHEET_LIST}>
+                  <InfoRow label="Email" value={student.email} />
+                  <InfoRow label="Phone" value={student.phone} />
+                  <InfoRow
+                    label="Birth date"
+                    value={
+                      student.birthDate ? formatDate(student.birthDate) : ""
+                    }
+                  />
+                </div>
+              </SheetSection>
+              <SheetSection
+                title="Placement"
+                action={
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className={PRESS}
+                    onClick={onAssign}
+                  >
+                    <BuildingsIcon weight={ICON_WEIGHT} />
+                    {placement ? "Change" : "Assign company"}
+                  </Button>
+                }
+              >
+                <div className={SHEET_LIST}>
+                  <InfoRow
+                    label="Class"
+                    value={group ? `${group.name} · ${group.year}` : ""}
+                  />
+                  {group && !group.archived && teacherOptions.length > 0 ? (
+                    <div className="flex items-center justify-between gap-3 px-3 py-2">
+                      <span className="text-muted-foreground">
+                        Mentor teacher
+                      </span>
+                      <AdminDropdown
                         label="Mentor teacher"
-                        value={assignedTeacher?.name ?? ""}
+                        value={assignedTeacher?.id ?? ""}
+                        items={[
+                          { value: "", label: "Unassigned" },
+                          ...teacherOptions.map((teacher) => ({
+                            value: teacher.id,
+                            label: teacher.name,
+                          })),
+                        ]}
+                        onChange={(value) => {
+                          const teacher = teacherOptions.find(
+                            (teacher) => teacher.id === value,
+                          );
+                          void assignTeacher({
+                            studentId: student.id,
+                            teacherId: teacher?.id,
+                          }).then(
+                            () =>
+                              toast.success(
+                                teacher
+                                  ? "Mentor teacher assigned"
+                                  : "Mentor teacher cleared",
+                              ),
+                            coordinatorError,
+                          );
+                        }}
                       />
-                    )}
-                    <InfoRow label="Company" value={placement?.name ?? ""} />
+                    </div>
+                  ) : (
                     <InfoRow
-                      label="Business mentor"
-                      value={
-                        mentor(student.companyId, student.mentorId)?.name ?? ""
-                      }
+                      label="Mentor teacher"
+                      value={assignedTeacher?.name ?? ""}
                     />
-                  </div>
-                </SheetSection>
-              </SheetBody>
-            </TabsContent>
+                  )}
+                  <InfoRow label="Company" value={placement?.name ?? ""} />
+                  <InfoRow
+                    label="Business mentor"
+                    value={
+                      mentor(student.companyId, student.mentorId)?.name ?? ""
+                    }
+                  />
+                </div>
+              </SheetSection>
+            </SheetBody>
+          </TabsContent>
 
-            <TabsContent value="documents" className="min-h-0 flex-1">
-              <SheetBody>
-                <SheetSection title="Documents">
-                  <ul className={SHEET_LIST}>
-                    {DOCUMENT_TYPES.map((d) => (
-                      <li key={d.id}>
-                        <button
-                          type="button"
-                          disabled={student.documents[d.id] === "missing"}
-                          onClick={() =>
-                            void openCoordinatorDocument(
-                              client,
-                              student.files[d.id],
-                              DOCUMENT_STATUS_LABELS[student.documents[d.id]],
-                              setViewing,
-                            )
-                          }
-                          className={cn(
-                            SHEET_ROW,
-                            "w-full justify-between text-left enabled:cursor-pointer",
-                          )}
-                        >
-                          <span className="font-medium">{d.label}</span>
-                          <DocumentStatusBadge
-                            status={student.documents[d.id]}
-                          />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </SheetSection>
-              </SheetBody>
-            </TabsContent>
+          <TabsContent value="documents" className="min-h-0 flex-1">
+            <SheetBody>
+              <SheetSection title="Documents">
+                <ul className={SHEET_LIST}>
+                  {DOCUMENT_TYPES.map((d) => (
+                    <li key={d.id}>
+                      <button
+                        type="button"
+                        disabled={student.documents[d.id] === "missing"}
+                        onClick={() =>
+                          void openCoordinatorDocument(
+                            client,
+                            student.files[d.id],
+                            DOCUMENT_STATUS_LABELS[student.documents[d.id]],
+                            setViewing,
+                          )
+                        }
+                        className={cn(
+                          SHEET_ROW,
+                          "w-full justify-between text-left enabled:cursor-pointer",
+                        )}
+                      >
+                        <span className="font-medium">{d.label}</span>
+                        <DocumentStatusBadge status={student.documents[d.id]} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </SheetSection>
+            </SheetBody>
+          </TabsContent>
 
-            <TabsContent value="absences" className="min-h-0 flex-1">
-              <SheetBody>
-                <AbsencePanel absences={student.absences} />
-              </SheetBody>
-            </TabsContent>
-          </Tabs>
+          <TabsContent value="absences" className="min-h-0 flex-1">
+            <SheetBody>
+              <AbsencePanel absences={student.absences} />
+            </SheetBody>
+          </TabsContent>
+        </Tabs>
 
-          <SheetFooter>
-            <Button
-              variant="ghost"
-              className={PRESS}
-              onClick={() =>
-                exportCoordinatorReport(student.name, [
-                  ["Name", "Email", "Class", "Company"],
-                  [
-                    student.name,
-                    student.email,
-                    group?.name ?? "",
-                    placement?.name ?? "",
-                  ],
-                ])
-              }
-            >
-              <ExportIcon weight={ICON_WEIGHT} />
-              Export report
-            </Button>
-          </SheetFooter>
-        </SheetContent>
-        <DocumentViewer file={viewing} onClose={() => setViewing(null)} />
-      </Sheet>
-    </>
+        <SheetFooter>
+          <Button
+            variant="ghost"
+            className={PRESS}
+            onClick={() =>
+              exportCoordinatorReport(student.name, [
+                ["Name", "Email", "Class", "Company"],
+                [
+                  student.name,
+                  student.email,
+                  group?.name ?? "",
+                  placement?.name ?? "",
+                ],
+              ])
+            }
+          >
+            <ExportIcon weight={ICON_WEIGHT} />
+            Export report
+          </Button>
+        </SheetFooter>
+      </SheetContent>
+      <DocumentViewer file={viewing} onClose={() => setViewing(null)} />
+    </Sheet>
   );
 }

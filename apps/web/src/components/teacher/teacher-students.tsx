@@ -133,7 +133,8 @@ export function TeacherStudents() {
           });
         else
           toast.error("Nobody was notified", {
-            description: "No active account, or document notifications are off.",
+            description:
+              "No active account, or document notifications are off.",
           });
         setRemindIds(null);
       }, teacherError)
