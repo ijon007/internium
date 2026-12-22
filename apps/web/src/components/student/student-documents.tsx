@@ -436,14 +436,16 @@ function DocumentSheet({
             </SheetSection>
           ) : null}
 
-          {target.comment ? (
-            <SheetSection title="Teacher's comment">
-              <figure className="flex flex-col gap-1 rounded-lg bg-muted/50 px-3 py-2.5">
-                <blockquote className="leading-relaxed text-foreground">{target.comment}</blockquote>
-                {target.updatedAt ? (
-                  <figcaption className="text-[11px] text-muted-foreground">{formatDate(target.updatedAt)}</figcaption>
-                ) : null}
-              </figure>
+          {target.comments.length > 0 ? (
+            <SheetSection title="Teacher's comments" count={target.comments.length}>
+              {target.comments.map((c) => (
+                <figure key={c.id} className="flex flex-col gap-1 rounded-lg bg-muted/50 px-3 py-2.5">
+                  <blockquote className="leading-relaxed text-foreground">{c.body}</blockquote>
+                  <figcaption className="text-[11px] text-muted-foreground">
+                    {c.author} · {formatDate(c.date)}
+                  </figcaption>
+                </figure>
+              ))}
             </SheetSection>
           ) : null}
 

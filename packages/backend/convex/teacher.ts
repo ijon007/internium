@@ -269,6 +269,57 @@ export const document = query({
   },
 });
 
+async function requireDocument(
+  ctx: MutationCtx,
+  scope: Scope,
+  id: Id<"coordinatorDocuments">,
+) {
+  const file = await ctx.db.get(id);
+  if (!file) throw new ConvexError("Document not found");
+  const row = await ctx.db
+    .query("coordinatorStudents")
+    .withIndex("by_email", (q) => q.eq("email", file.studentEmail))
+    .unique();
+  if (!row) throw new ConvexError("Student not found");
+  const group = row.classId ? await ctx.db.get(row.classId) : null;
+  if (!isMine(scope, row, group)) throw new ConvexError("Student not found");
+  return file;
+}
+
+/** Comments are allowed in every status and never change it. */
+export const comment = mutation({
+  args: { id: v.id("coordinatorDocuments"), comment: v.string() },
+  handler: async (ctx, { id, comment }) => {
+    const scope = await requireTeacher(ctx);
+    const file = await requireDocument(ctx, scope, id);
+    const body = comment.trim();
+    if (!body) throw new ConvexError("Write a comment first");
+    if (body.length > 2000) throw new ConvexError("Comment is too long");
+    await ctx.db.patch(id, {
+      reviews: [
+        ...(file.reviews ?? []),
+        {
+          author: displayName(scope.user),
+          createdAt: Date.now(),
+          body,
+          action: "commented",
+        },
+      ],
+    });
+    await notifyUsers(
+      ctx,
+      await usersByEmail(ctx, [file.studentEmail]),
+      {
+        category: "documents",
+        title: "New comment",
+        body: `${displayName(scope.user)} commented on your ${documentLabel(file.type, file.period)}: ${body}`,
+        href: "/dashboard/student/documents",
+      },
+      { except: scope.user._id },
+    );
+  },
+});
+
 export const review = mutation({
   args: {
     id: v.id("coordinatorDocuments"),
@@ -277,18 +328,10 @@ export const review = mutation({
   },
   handler: async (ctx, { id, action, comment }) => {
     const scope = await requireTeacher(ctx);
-    const file = await ctx.db.get(id);
-    if (!file) throw new ConvexError("Document not found");
+    const file = await requireDocument(ctx, scope, id);
     if (file.status !== "uploaded") {
       throw new ConvexError("This document is not waiting for review");
     }
-    const row = await ctx.db
-      .query("coordinatorStudents")
-      .withIndex("by_email", (q) => q.eq("email", file.studentEmail))
-      .unique();
-    if (!row) throw new ConvexError("Student not found");
-    const group = row.classId ? await ctx.db.get(row.classId) : null;
-    if (!isMine(scope, row, group)) throw new ConvexError("Student not found");
 
     const body = comment.trim();
     if (action === "returned" && !body) {

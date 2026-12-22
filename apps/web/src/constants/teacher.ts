@@ -44,7 +44,7 @@ export type ReviewComment = {
   author: string;
   date: string;
   body: string;
-  action: "returned" | "approved";
+  action: "returned" | "approved" | "commented";
 };
 
 export type TeacherFile = {

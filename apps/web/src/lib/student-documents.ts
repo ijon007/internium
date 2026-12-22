@@ -1,4 +1,5 @@
 import type {
+  DocComment,
   DocEntry,
   StudentDocStatus,
   StudentDocument,
@@ -66,6 +67,7 @@ export type StudentFileView = {
   status: Exclude<StudentDocStatus, "missing">;
   name: string;
   comment?: string;
+  comments: DocComment[];
   deadline?: string;
   updatedAt: string;
   values?: Record<string, string | boolean>;
@@ -115,6 +117,19 @@ function versionsOf(file: StudentFileView) {
   return file.versions.filter((v) => v.url);
 }
 
+/** Older rows only stored the latest return comment, without an author. */
+function commentsOf(file: StudentFileView): DocComment[] {
+  if (file.comments.length > 0 || !file.comment) return file.comments;
+  return [
+    {
+      id: "comment",
+      author: "Teacher",
+      date: file.updatedAt,
+      body: file.comment,
+    },
+  ];
+}
+
 function entryFrom(
   kind: "month" | "week",
   file: StudentFileView,
@@ -126,6 +141,7 @@ function entryFrom(
     status: file.status,
     updatedAt: file.updatedAt,
     comment: file.comment,
+    comments: commentsOf(file),
     versions: versionsOf(file),
     values: file.values,
   };
@@ -162,6 +178,7 @@ export function buildStudentDocuments(
         deadline,
         hasGenerated: true,
         comment: returned?.comment,
+        comments: [],
         versions: [],
         entries,
       };
@@ -176,6 +193,7 @@ export function buildStudentDocuments(
       deadline: file?.deadline,
       hasGenerated: true,
       comment: file?.comment,
+      comments: file ? commentsOf(file) : [],
       versions: file ? versionsOf(file) : [],
       values: file?.values,
     };

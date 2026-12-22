@@ -21,12 +21,21 @@ export type DocVersion = {
   url?: string;
 };
 
+export type DocComment = {
+  id: string;
+  author: string;
+  date: string;
+  body: string;
+};
+
 export type DocEntry = {
   id: string;
   label: string;
   status: StudentDocStatus;
   updatedAt?: string;
   comment?: string;
+  /** Every teacher comment, newest first. */
+  comments: DocComment[];
   versions: DocVersion[];
   values?: Record<string, string | boolean>;
 };
@@ -45,6 +54,7 @@ export type StudentDocument = {
   deadline?: string;
   hasGenerated: boolean;
   comment?: string;
+  comments: DocComment[];
   versions: DocVersion[];
   values?: Record<string, string | boolean>;
   /** Repeating documents list one entry per week or month. */

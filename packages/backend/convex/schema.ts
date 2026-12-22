@@ -160,7 +160,11 @@ export default defineSchema({
           author: v.string(),
           createdAt: v.number(),
           body: v.string(),
-          action: v.union(v.literal("returned"), v.literal("approved")),
+          action: v.union(
+            v.literal("returned"),
+            v.literal("approved"),
+            v.literal("commented"),
+          ),
         }),
       ),
     ),
