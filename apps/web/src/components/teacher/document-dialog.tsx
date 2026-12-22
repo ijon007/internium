@@ -32,12 +32,21 @@ import { StatusBadge } from "@/components/status-badge";
 import { versionFile } from "@/components/student/student-documents";
 import { StudentDocumentList } from "@/components/teacher/student-document-list";
 import { ICON_WEIGHT } from "@/constants/navigation";
-import type { ReviewComment, ReviewItem } from "@/constants/teacher";
+import type {
+  ReviewComment,
+  TeacherFile,
+  TeacherStudent,
+} from "@/constants/teacher";
 import { useRetained } from "@/hooks/use-retained";
 import { teacherError } from "@/lib/teacher-error";
 import { cn } from "@/lib/utils";
 
 type Action = ReviewComment["action"];
+
+type ViewItem = {
+  file: TeacherFile;
+  student: Pick<TeacherStudent, "name" | "className" | "files">;
+};
 
 const ACTION_LABELS: Record<Action, string> = {
   commented: "Comment added",
@@ -51,15 +60,19 @@ export function DocumentDialog({
   onSelect,
   onClose,
   onReviewed,
+  readOnly,
 }: {
-  item: ReviewItem | null;
+  item: ViewItem | null;
   onSelect: (fileId: string) => void;
   onClose: () => void;
   /** Runs after an approve or return, e.g. to open the next waiting document. */
   onReviewed?: () => void;
+  /** View only: no comments, versions or review actions. */
+  readOnly?: boolean;
 }) {
   const shown = useRetained(item);
-  const [panelOpen, setPanelOpen] = useState(true);
+  const [open, setPanelOpen] = useState(true);
+  const panelOpen = open && !readOnly;
   if (!shown) return null;
   const { file, student } = shown;
 
@@ -83,19 +96,21 @@ export function DocumentDialog({
             </DialogDescription>
           </div>
           <div className="flex shrink-0 items-center">
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={panelOpen ? "Hide comments" : "Show comments"}
-              aria-pressed={panelOpen}
-              className={cn(PRESS, "text-muted-foreground")}
-              onClick={() => setPanelOpen((o) => !o)}
-            >
-              <SidebarSimpleIcon
-                weight={ICON_WEIGHT}
-                className="-scale-x-100"
-              />
-            </Button>
+            {readOnly ? null : (
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={panelOpen ? "Hide comments" : "Show comments"}
+                aria-pressed={panelOpen}
+                className={cn(PRESS, "text-muted-foreground")}
+                onClick={() => setPanelOpen((o) => !o)}
+              >
+                <SidebarSimpleIcon
+                  weight={ICON_WEIGHT}
+                  className="-scale-x-100"
+                />
+              </Button>
+            )}
             <DialogClose
               render={
                 <Button
@@ -116,6 +131,7 @@ export function DocumentDialog({
             panelOpen
               ? "md:grid-cols-[14rem_minmax(0,1fr)_17rem]"
               : "md:grid-cols-[14rem_minmax(0,1fr)_0rem]",
+            readOnly && "md:grid-cols-[14rem_minmax(0,1fr)]",
           )}
         >
           <nav
@@ -129,15 +145,46 @@ export function DocumentDialog({
               onOpen={(f) => onSelect(f.id)}
             />
           </nav>
-          <DocumentPane
-            key={file.id}
-            item={shown}
-            panelOpen={panelOpen}
-            onReviewed={onReviewed}
-          />
+          {readOnly ? (
+            <DocumentSection file={file} name={student.name} />
+          ) : (
+            <DocumentPane
+              key={file.id}
+              item={shown}
+              panelOpen={panelOpen}
+              onReviewed={onReviewed}
+            />
+          )}
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function DocumentSection({
+  file,
+  name,
+  versionId,
+}: {
+  file: TeacherFile;
+  name: string;
+  versionId?: string | null;
+}) {
+  const version =
+    file.versions.find((v) => v.id === versionId) ?? file.versions[0];
+  return (
+    <section
+      aria-label="Document"
+      className="flex h-[60dvh] min-w-0 flex-col md:h-auto md:min-h-0"
+    >
+      {version ? (
+        <DocumentReader key={version.id} file={versionFile(version)} />
+      ) : (
+        <p className="m-auto text-xs text-muted-foreground">
+          {name.split(" ")[0]} has not submitted this yet.
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -146,7 +193,7 @@ function DocumentPane({
   panelOpen,
   onReviewed,
 }: {
-  item: ReviewItem;
+  item: ViewItem;
   panelOpen: boolean;
   onReviewed?: () => void;
 }) {
@@ -186,18 +233,7 @@ function DocumentPane({
 
   return (
     <>
-      <section
-        aria-label="Document"
-        className="flex h-[60dvh] min-w-0 flex-col md:h-auto md:min-h-0"
-      >
-        {version ? (
-          <DocumentReader key={version.id} file={versionFile(version)} />
-        ) : (
-          <p className="m-auto text-xs text-muted-foreground">
-            {firstName} has not submitted this yet.
-          </p>
-        )}
-      </section>
+      <DocumentSection file={file} name={student.name} versionId={versionId} />
 
       <aside
         inert={!panelOpen}

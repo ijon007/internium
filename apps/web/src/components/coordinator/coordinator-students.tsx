@@ -47,7 +47,7 @@ import {
   UserIcon,
   UserPlusIcon,
 } from "@phosphor-icons/react";
-import { useConvex, useMutation } from "convex/react";
+import { useMutation } from "convex/react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AbsencePanel } from "@/components/absence-panel";
@@ -60,29 +60,24 @@ import {
   formatDate,
   PRESS,
 } from "@/components/admin/admin-table";
-import { DocumentStatusBadge } from "@/components/coordinator/document-status";
-import { DocumentViewer } from "@/components/documents/document-viewer";
+
 import {
   SHEET_LIST,
-  SHEET_ROW,
   SheetBody,
   SheetSection,
 } from "@/components/sheet-section";
-import {
-  DOCUMENT_STATUS_LABELS,
-  DOCUMENT_TYPES,
-  docProgress,
-} from "@/constants/coordinator";
+import { DocumentDialog } from "@/components/teacher/document-dialog";
+import { StudentDocumentList } from "@/components/teacher/student-document-list";
+import { DOCUMENT_TYPES, docProgress } from "@/constants/coordinator";
 import { ICON_WEIGHT } from "@/constants/navigation";
 import { useCoordinatorWorkspace } from "@/hooks/use-coordinator-workspace";
 import { useRetained } from "@/hooks/use-retained";
 import {
   coordinatorError,
   exportCoordinatorReport,
-  openCoordinatorDocument,
 } from "@/lib/coordinator-files";
 import { parseStudentCsv } from "@/lib/coordinator-import";
-import type { ViewerFile } from "@/lib/document-files";
+import { toTeacherFile } from "@/lib/teacher-workspace";
 import { cn } from "@/lib/utils";
 
 type Placement = "all" | "assigned" | "unassigned";
@@ -739,13 +734,12 @@ function StudentSheet({
   onClose: () => void;
   onAssign: () => void;
 }) {
-  const [viewing, setViewing] = useState<ViewerFile | null>(null);
+  const [viewingId, setViewingId] = useState<string | null>(null);
   const {
     classes: CLASSES,
     companies: COMPANIES,
     teachers,
   } = useCoordinatorWorkspace();
-  const client = useConvex();
   const company = (id?: string) => COMPANIES.find((c) => c.id === id);
   const mentor = (companyId?: string, mentorId?: string) =>
     company(companyId)?.mentors.find((m) => m.id === mentorId);
@@ -758,6 +752,12 @@ function StudentSheet({
     (teacher) => teacher.id === student.mentorTeacherId,
   );
   const placement = company(student.companyId);
+  const view = {
+    name: student.name,
+    className: group?.name ?? "",
+    files: student.docs.map(toTeacherFile),
+  };
+  const viewingFile = view.files.find((f) => f.id === viewingId);
   return (
     <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
       <SheetContent>
@@ -865,33 +865,10 @@ function StudentSheet({
 
           <TabsContent value="documents" className="min-h-0 flex-1">
             <SheetBody>
-              <SheetSection title="Documents">
-                <ul className={SHEET_LIST}>
-                  {DOCUMENT_TYPES.map((d) => (
-                    <li key={d.id}>
-                      <button
-                        type="button"
-                        disabled={student.documents[d.id] === "missing"}
-                        onClick={() =>
-                          void openCoordinatorDocument(
-                            client,
-                            student.files[d.id],
-                            DOCUMENT_STATUS_LABELS[student.documents[d.id]],
-                            setViewing,
-                          )
-                        }
-                        className={cn(
-                          SHEET_ROW,
-                          "w-full justify-between text-left enabled:cursor-pointer",
-                        )}
-                      >
-                        <span className="font-medium">{d.label}</span>
-                        <DocumentStatusBadge status={student.documents[d.id]} />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </SheetSection>
+              <StudentDocumentList
+                student={view}
+                onOpen={(f) => setViewingId(f.id)}
+              />
             </SheetBody>
           </TabsContent>
 
@@ -923,7 +900,12 @@ function StudentSheet({
           </Button>
         </SheetFooter>
       </SheetContent>
-      <DocumentViewer file={viewing} onClose={() => setViewing(null)} />
+      <DocumentDialog
+        readOnly
+        item={viewingFile ? { file: viewingFile, student: view } : null}
+        onSelect={setViewingId}
+        onClose={() => setViewingId(null)}
+      />
     </Sheet>
   );
 }

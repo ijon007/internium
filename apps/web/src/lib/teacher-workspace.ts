@@ -25,39 +25,46 @@ function fileLabel(
   return { type: item.id, label: item.label };
 }
 
+type FileRow = Pick<
+  TeacherWorkspace["files"][number],
+  "id" | "type" | "period" | "status" | "updatedAt" | "versions"
+> &
+  Partial<Pick<TeacherWorkspace["files"][number], "reviews" | "comment">>;
+
+export function toTeacherFile(file: FileRow): TeacherFile {
+  const meta = fileLabel(file.type, file.period);
+  const comments = file.reviews?.length
+    ? file.reviews
+    : file.comment
+      ? [
+          {
+            id: "comment",
+            author: "Teacher",
+            date: file.updatedAt,
+            body: file.comment,
+            action: "returned" as const,
+          },
+        ]
+      : [];
+  return {
+    id: file.id,
+    type: meta.type,
+    period: file.period,
+    label: meta.label,
+    status: file.status,
+    uploadedAt: file.status === "generated" ? undefined : file.updatedAt,
+    versions: file.versions.filter((v) => v.url),
+    comments,
+  };
+}
+
 export function toTeacherStudents(data: TeacherWorkspace): TeacherStudent[] {
   const filesByEmail = Map.groupBy(data.files, (file) => file.studentEmail);
   const absencesByEmail = Map.groupBy(data.absences, (row) => row.studentEmail);
 
   return data.students.map((row) => ({
     ...row,
-    files: (filesByEmail.get(row.email) ?? []).map((file) => {
-      const meta = fileLabel(file.type, file.period);
-      const comments =
-        file.reviews.length > 0
-          ? file.reviews
-          : file.comment
-            ? [
-                {
-                  id: "comment",
-                  author: "Teacher",
-                  date: file.updatedAt,
-                  body: file.comment,
-                  action: "returned" as const,
-                },
-              ]
-            : [];
-      return {
-        id: file.id,
-        type: meta.type,
-        period: file.period,
-        label: meta.label,
-        status: file.status,
-        uploadedAt: file.status === "generated" ? undefined : file.updatedAt,
-        versions: file.versions.filter((v) => v.url),
-        comments,
-      };
-    }),
+    files: (filesByEmail.get(row.email) ?? []).map(toTeacherFile),
     absences: (absencesByEmail.get(row.email) ?? [])
       .map((row) => ({
         id: row.id,

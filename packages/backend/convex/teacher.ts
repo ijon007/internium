@@ -91,7 +91,7 @@ function kb(bytes: number) {
   return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
-async function versionView(
+export async function versionView(
   ctx: QueryCtx,
   versions: NonNullable<Doc<"coordinatorDocuments">["versions"]> | undefined,
 ) {
@@ -110,7 +110,7 @@ async function versionView(
   );
 }
 
-function ymd(ms: number) {
+export function ymd(ms: number) {
   return new Date(ms).toISOString().slice(0, 10);
 }
 

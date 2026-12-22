@@ -9,6 +9,7 @@ import {
 } from "./_generated/server";
 import { notifyUsers, usersByEmail } from "./notifications";
 import { mentorTeacherId } from "./schema";
+import { versionView, ymd } from "./teacher";
 import { canSwitchDashboardRoles, getAccount } from "./users";
 
 async function canCoordinate(ctx: QueryCtx | MutationCtx) {
@@ -107,6 +108,17 @@ export const workspace = query({
       if (!rosterEmails.has(user.email))
         entries.push({ id: user._id, email: user.email });
     }
+    const fileRows = await Promise.all(
+      documents.map(async (file) => ({
+        id: file._id,
+        studentEmail: file.studentEmail,
+        type: file.type,
+        period: file.period,
+        status: file.status,
+        updatedAt: ymd(file.versions?.[0]?.createdAt ?? file._creationTime),
+        versions: await versionView(ctx, file.versions),
+      })),
+    );
     return {
       classes: classes.map(({ _id, _creationTime, ...item }) => ({
         id: _id,
@@ -159,6 +171,7 @@ export const workspace = query({
           mentorTeacherId: row?.mentorTeacherId,
           documents: statuses,
           files,
+          docs: fileRows.filter((file) => file.studentEmail === email),
           absences: absences
             .filter((a) => a.studentEmail === email)
             .map((a) => ({

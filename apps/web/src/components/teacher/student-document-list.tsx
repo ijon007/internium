@@ -78,7 +78,7 @@ export function StudentDocumentList({
   compact,
   onOpen,
 }: {
-  student: TeacherStudent;
+  student: Pick<TeacherStudent, "files">;
   activeId?: string;
   /** Smaller tiles for narrow columns. */
   compact?: boolean;
