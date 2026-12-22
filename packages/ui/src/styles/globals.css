@@ -142,6 +142,21 @@
   --sidebar-ring: oklch(0.556 0 0);
 }
 
+/*
+ * One visible backdrop at a time. Base UI already skips it for dialogs nested in
+ * the React tree; this covers siblings. Later overlays stay in place (they catch
+ * outside clicks) but paint nothing while an earlier one is showing.
+ */
+[data-base-ui-portal]:has([data-slot$="-overlay"]:not([data-closed]))
+  ~ [data-base-ui-portal]
+  [data-slot$="-overlay"],
+[data-base-ui-portal]:has([data-slot$="-overlay"])
+  ~ [data-base-ui-portal]
+  [data-slot$="-overlay"][data-closed] {
+  background: transparent;
+  backdrop-filter: none;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
