@@ -1,13 +1,16 @@
 "use client";
 
+import { Accordion } from "@internium/ui/components/accordion";
 import {
   SHEET_LIST,
   SHEET_ROW,
-  SheetSection,
+  SheetAccordionSection,
 } from "@/components/sheet-section";
 import { StatusBadge } from "@/components/status-badge";
+import { DocTypeTile } from "@/components/student/student-documents";
 import {
   TEACHER_DOC_TYPES,
+  type TeacherDocType,
   type TeacherFile,
   type TeacherStudent,
 } from "@/constants/teacher";
@@ -18,16 +21,24 @@ const TYPES = TEACHER_DOC_TYPES.map((t) => ({
   ...t,
   repeating: catalogItem(t.id).repeating,
 }));
+const SECTIONS = [
+  "documents",
+  ...TYPES.filter((t) => t.repeating).map((t) => t.id),
+];
 
 function DocumentRow({
+  type,
   label,
   file,
   active,
+  compact,
   onOpen,
 }: {
+  type: TeacherDocType;
   label: string;
   file: TeacherFile | undefined;
   active: boolean;
+  compact?: boolean;
   onOpen: (file: TeacherFile) => void;
 }) {
   return (
@@ -40,9 +51,19 @@ function DocumentRow({
         className={cn(
           SHEET_ROW,
           "w-full text-left enabled:cursor-pointer disabled:hover:bg-transparent",
+          compact ? "gap-2" : "gap-3",
           active && "bg-muted [@media(hover:hover)]:hover:bg-muted",
         )}
       >
+        <span
+          className={cn(
+            "flex shrink-0",
+            compact &&
+              "[&>span]:size-6 [&>span]:rounded-[7px] [&_svg]:size-3.5",
+          )}
+        >
+          <DocTypeTile id={type} />
+        </span>
         <span className="flex-1 truncate font-medium">{label}</span>
         <StatusBadge status={file?.status ?? "missing"} />
       </button>
@@ -54,37 +75,47 @@ function DocumentRow({
 export function StudentDocumentList({
   student,
   activeId,
+  compact,
   onOpen,
 }: {
   student: TeacherStudent;
   activeId?: string;
+  /** Smaller tiles for narrow columns. */
+  compact?: boolean;
   onOpen: (file: TeacherFile) => void;
 }) {
   return (
-    <>
-      <SheetSection title="Documents">
+    <Accordion multiple defaultValue={SECTIONS} className="gap-4">
+      <SheetAccordionSection value="documents" title="Documents">
         <ul className={SHEET_LIST}>
           {TYPES.filter((t) => !t.repeating).map((t) => {
             const file = student.files.find((f) => f.type === t.id);
             return (
               <DocumentRow
                 key={t.id}
+                type={t.id}
                 label={t.label}
                 file={file}
                 active={file !== undefined && file.id === activeId}
+                compact={compact}
                 onOpen={onOpen}
               />
             );
           })}
         </ul>
-      </SheetSection>
+      </SheetAccordionSection>
       {TYPES.map(({ id, label, repeating }) => {
         if (!repeating) return null;
         const files = student.files
           .filter((f) => f.type === id)
           .toSorted((a, b) => (b.period ?? "").localeCompare(a.period ?? ""));
         return (
-          <SheetSection key={id} title={`${label}s`} count={files.length}>
+          <SheetAccordionSection
+            key={id}
+            value={id}
+            title={`${label}s`}
+            count={files.length}
+          >
             {files.length === 0 ? (
               <p className="text-muted-foreground">None yet.</p>
             ) : (
@@ -92,6 +123,7 @@ export function StudentDocumentList({
                 {files.map((file) => (
                   <DocumentRow
                     key={file.id}
+                    type={id}
                     label={
                       file.period
                         ? periodLabel(repeating, file.period)
@@ -99,14 +131,15 @@ export function StudentDocumentList({
                     }
                     file={file}
                     active={file.id === activeId}
+                    compact={compact}
                     onOpen={onOpen}
                   />
                 ))}
               </ul>
             )}
-          </SheetSection>
+          </SheetAccordionSection>
         );
       })}
-    </>
+    </Accordion>
   );
 }
