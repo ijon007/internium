@@ -89,8 +89,8 @@ src/lib/utils.ts         cn
 
 These are planned changes. Confirm scope before implementing them.
 
-1. Prioritize readability across roles. Replace nested side sheets with a spacious, centered document view. Avoid stacked backdrops that turn the screen black. Keep Internium styling and simple one-time reviews. Group student-created diaries by month and reports by week, with separate statuses, history and review actions per period.
+1. Prioritize readability across roles. Teachers review in one centered dialog (`document-dialog.tsx`) and only one backdrop shows at a time; keep it that way. Keep Internium styling and simple one-time reviews. Group student-created diaries by month and reports by week, with separate statuses, history and review actions per period.
 2. Fix Word signature rendering in src/lib/fill-document.ts. A drawn signature currently appears as raw Base64 text. Test preview and download. Plan for printing, ink signatures and scanned copies while retaining originals. Confirm who signs and uploads each copy.
-3. Limit coordinators to viewing and downloading submitted documents, individually or in bulk. The current Generate dialog downloads prefilled templates. Replace that action and move missing-document reminders to teachers (email and in-app).
+3. Limit coordinators to viewing and downloading submitted documents, individually or in bulk (bulk download is still open). Missing-document reminders are sent by teachers in-app; email is still open.
 4. Enforce individual teacher assignments in Convex for lists, files, statistics, reminders and approvals. Test with ordinary accounts because developer role switching can mask access issues.
 5. Separate the six categories. Students create contracts, yearly programs, monthly diaries and weekly reports. Teachers create MoUs and send them to business mentors. Business mentors issue certificates and sign all categories except weekly reports. The current certificate key maps to the MoU template. Preserve existing records when separating them. Confirm MoU scope and certificate approval rules first.
