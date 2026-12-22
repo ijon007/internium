@@ -1,6 +1,7 @@
 "use client";
 
 import { api } from "@internium/backend/convex/_generated/api";
+import { Accordion } from "@internium/ui/components/accordion";
 import { Button } from "@internium/ui/components/button";
 import {
   Dialog,
@@ -14,6 +15,7 @@ import {
   ArrowUUpLeftIcon,
   ChatTextIcon,
   CheckCircleIcon,
+  SidebarSimpleIcon,
 } from "@phosphor-icons/react";
 import { useMutation } from "convex/react";
 import type { FunctionArgs } from "convex/server";
@@ -24,7 +26,7 @@ import { DocumentReader } from "@/components/documents/document-viewer";
 import {
   SHEET_LIST,
   SHEET_ROW,
-  SheetSection,
+  SheetAccordionSection,
 } from "@/components/sheet-section";
 import { StatusBadge } from "@/components/status-badge";
 import { versionFile } from "@/components/student/student-documents";
@@ -57,36 +59,65 @@ export function DocumentDialog({
   onReviewed?: () => void;
 }) {
   const shown = useRetained(item);
+  const [panelOpen, setPanelOpen] = useState(true);
   if (!shown) return null;
   const { file, student } = shown;
 
   return (
     <Dialog open={item !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="flex h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(1280px,95vw)]">
-        <DialogHeader className="shrink-0 border-b py-3.5 pr-12 pl-5">
-          <DialogTitle className="flex items-center gap-2">
-            {file.label}
-            <StatusBadge status={file.status} />
-          </DialogTitle>
-          <DialogDescription>
-            {student.name} · {student.className || "—"}
-            {file.uploadedAt
-              ? ` · Uploaded ${formatDate(file.uploadedAt)}`
-              : ""}
-          </DialogDescription>
+        <DialogHeader className="shrink-0 flex-row items-center gap-3 border-b py-2 pr-12 pl-4">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <DialogTitle className="flex items-center gap-2">
+              {file.label}
+              <StatusBadge status={file.status} />
+            </DialogTitle>
+            <DialogDescription>
+              {student.name} · {student.className || "—"}
+              {file.uploadedAt
+                ? ` · Uploaded ${formatDate(file.uploadedAt)}`
+                : ""}
+            </DialogDescription>
+          </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={panelOpen ? "Hide comments" : "Show comments"}
+            aria-pressed={panelOpen}
+            className={cn(PRESS, "text-muted-foreground")}
+            onClick={() => setPanelOpen((o) => !o)}
+          >
+            <SidebarSimpleIcon
+              weight={ICON_WEIGHT}
+              className="size-4 -scale-x-100"
+            />
+          </Button>
         </DialogHeader>
-        <div className="grid min-h-0 flex-1 overflow-y-auto md:grid-cols-[15rem_minmax(0,1fr)_17rem] md:grid-rows-[minmax(0,1fr)] md:overflow-hidden">
+        <div
+          className={cn(
+            "grid min-h-0 flex-1 overflow-y-auto md:grid-rows-[minmax(0,1fr)] md:overflow-hidden md:transition-[grid-template-columns] md:duration-300 md:ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
+            panelOpen
+              ? "md:grid-cols-[14rem_minmax(0,1fr)_17rem]"
+              : "md:grid-cols-[14rem_minmax(0,1fr)_0rem]",
+          )}
+        >
           <nav
             aria-label={`Documents of ${student.name}`}
-            className="flex flex-col gap-5 overflow-y-auto border-b p-5 text-xs max-md:max-h-52 md:border-r md:border-b-0"
+            className="flex flex-col overflow-y-auto border-b p-3 text-xs max-md:max-h-52 md:border-r md:border-b-0"
           >
             <StudentDocumentList
               student={student}
               activeId={file.id}
+              compact
               onOpen={(f) => onSelect(f.id)}
             />
           </nav>
-          <DocumentPane key={file.id} item={shown} onReviewed={onReviewed} />
+          <DocumentPane
+            key={file.id}
+            item={shown}
+            panelOpen={panelOpen}
+            onReviewed={onReviewed}
+          />
         </div>
       </DialogContent>
     </Dialog>
@@ -95,9 +126,11 @@ export function DocumentDialog({
 
 function DocumentPane({
   item: { file, student },
+  panelOpen,
   onReviewed,
 }: {
   item: ReviewItem;
+  panelOpen: boolean;
   onReviewed?: () => void;
 }) {
   const addComment = useMutation(api.teacher.comment);
@@ -149,10 +182,24 @@ function DocumentPane({
         )}
       </section>
 
-      <aside className="flex flex-col border-t text-xs md:min-h-0 md:border-t-0 md:border-l">
-        <div className="flex flex-col gap-5 p-5 md:min-h-0 md:flex-1 md:overflow-y-auto">
+      <aside
+        inert={!panelOpen}
+        className={cn(
+          "flex min-w-0 flex-col overflow-hidden border-t text-xs transition-opacity duration-200 md:min-h-0 md:w-[17rem] md:border-t-0 md:border-l motion-reduce:transition-none",
+          !panelOpen && "opacity-0 max-md:hidden",
+        )}
+      >
+        <Accordion
+          multiple
+          defaultValue={["versions", "comments"]}
+          className="gap-3 p-3 md:min-h-0 md:flex-1 md:overflow-y-auto"
+        >
           {file.versions.length > 1 ? (
-            <SheetSection title="Versions" count={file.versions.length}>
+            <SheetAccordionSection
+              value="versions"
+              title="Versions"
+              count={file.versions.length}
+            >
               <ul className={SHEET_LIST}>
                 {file.versions.map((v, i) => (
                   <li key={v.id}>
@@ -176,9 +223,13 @@ function DocumentPane({
                   </li>
                 ))}
               </ul>
-            </SheetSection>
+            </SheetAccordionSection>
           ) : null}
-          <SheetSection title="Comments" count={file.comments.length}>
+          <SheetAccordionSection
+            value="comments"
+            title="Comments"
+            count={file.comments.length}
+          >
             {file.comments.length === 0 ? (
               <p className="text-muted-foreground">No comments yet.</p>
             ) : (
@@ -199,10 +250,10 @@ function DocumentPane({
                 </figure>
               ))
             )}
-          </SheetSection>
-        </div>
+          </SheetAccordionSection>
+        </Accordion>
 
-        <div className="flex shrink-0 flex-col gap-2 border-t p-4">
+        <div className="flex shrink-0 flex-col gap-2 border-t p-3">
           <Textarea
             ref={textRef}
             value={text}
