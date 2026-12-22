@@ -59,6 +59,8 @@ const data = {
       id: "a1",
       studentEmail: "noah@internium.app",
       date: "2026-10-21",
+      hours: 8,
+      excused: true,
       reason: "Sick",
       recordedBy: "Teacher" as const,
       recorder: "Mira",

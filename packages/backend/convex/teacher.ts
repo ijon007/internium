@@ -236,6 +236,8 @@ export const workspace = query({
             id: row._id,
             studentEmail: row.studentEmail,
             date: row.date,
+            hours: row.hours,
+            excused: row.excused,
             reason: row.reason,
             recordedBy: fromMentor
               ? ("Business mentor" as const)

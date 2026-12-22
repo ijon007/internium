@@ -62,6 +62,8 @@ export function toTeacherStudents(data: TeacherWorkspace): TeacherStudent[] {
       .map((row) => ({
         id: row.id,
         date: row.date,
+        hours: row.hours,
+        excused: row.excused,
         reason: row.reason,
         recordedBy: row.recordedBy,
         recorder: row.recorder,

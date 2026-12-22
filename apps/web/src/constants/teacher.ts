@@ -26,6 +26,8 @@ export type TeacherClass = { id: string; name: string; year: string };
 export type TeacherAbsence = {
   id: string;
   date: string;
+  hours: number;
+  excused: boolean;
   reason: string;
   recordedBy: "Teacher" | "Business mentor";
   recorder: string;

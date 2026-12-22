@@ -51,6 +51,7 @@ import {
 import { useConvex, useMutation } from "convex/react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { AbsencePanel } from "@/components/absence-panel";
 import {
   AdminDropdown,
   AdminPage,
@@ -68,7 +69,6 @@ import {
   SHEET_ROW,
   SheetBody,
   SheetSection,
-  SheetStats,
 } from "@/components/sheet-section";
 import {
   DOCUMENT_STATUS_LABELS,
@@ -761,11 +761,6 @@ function StudentSheet({
     (teacher) => teacher.id === student.mentorTeacherId,
   );
   const placement = company(student.companyId);
-  const hours = student.absences.reduce((sum, a) => sum + a.hours, 0);
-  const excused = student.absences
-    .filter((a) => a.excused)
-    .reduce((sum, a) => sum + a.hours, 0);
-
   return (
     <>
       <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
@@ -921,42 +916,7 @@ function StudentSheet({
 
             <TabsContent value="absences" className="min-h-0 flex-1">
               <SheetBody>
-                <SheetStats
-                  items={[
-                    ["Total", `${hours}h`],
-                    ["Excused", `${excused}h`],
-                    ["Unexcused", `${hours - excused}h`],
-                  ]}
-                />
-                <SheetSection title="History" count={student.absences.length}>
-                  {student.absences.length === 0 ? (
-                    <p className="text-muted-foreground">
-                      No absences recorded.
-                    </p>
-                  ) : (
-                    <ul className={SHEET_LIST}>
-                      {student.absences.map((a) => (
-                        <li key={a.id} className={SHEET_ROW}>
-                          <span className="w-20 tabular-nums">
-                            {formatDate(a.date)}
-                          </span>
-                          <span className="flex-1 truncate text-muted-foreground">
-                            {a.reason}
-                          </span>
-                          <span className="tabular-nums">{a.hours}h</span>
-                          <span
-                            className={cn(
-                              "w-16 text-right",
-                              a.excused ? "text-emerald-600" : "text-amber-600",
-                            )}
-                          >
-                            {a.excused ? "Excused" : "Unexcused"}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </SheetSection>
+                <AbsencePanel absences={student.absences} />
               </SheetBody>
             </TabsContent>
           </Tabs>
