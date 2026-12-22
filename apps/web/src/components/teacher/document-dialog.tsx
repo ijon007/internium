@@ -5,6 +5,7 @@ import { Accordion } from "@internium/ui/components/accordion";
 import { Button } from "@internium/ui/components/button";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -16,6 +17,7 @@ import {
   ChatTextIcon,
   CheckCircleIcon,
   SidebarSimpleIcon,
+  XIcon,
 } from "@phosphor-icons/react";
 import { useMutation } from "convex/react";
 import type { FunctionArgs } from "convex/server";
@@ -65,8 +67,11 @@ export function DocumentDialog({
 
   return (
     <Dialog open={item !== null} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="flex h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(1280px,95vw)]">
-        <DialogHeader className="shrink-0 flex-row items-center gap-3 border-b py-2 pr-12 pl-4">
+      <DialogContent
+        showCloseButton={false}
+        className="flex h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(1280px,95vw)]"
+      >
+        <DialogHeader className="shrink-0 flex-row items-center gap-3 border-b py-2 pr-3 pl-4">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <DialogTitle className="flex items-center gap-2">
               {file.label}
@@ -79,19 +84,33 @@ export function DocumentDialog({
                 : ""}
             </DialogDescription>
           </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={panelOpen ? "Hide comments" : "Show comments"}
-            aria-pressed={panelOpen}
-            className={cn(PRESS, "text-muted-foreground")}
-            onClick={() => setPanelOpen((o) => !o)}
-          >
-            <SidebarSimpleIcon
-              weight={ICON_WEIGHT}
-              className="size-4 -scale-x-100"
-            />
-          </Button>
+          <div className="flex shrink-0 items-center">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={panelOpen ? "Hide comments" : "Show comments"}
+              aria-pressed={panelOpen}
+              className={cn(PRESS, "text-muted-foreground")}
+              onClick={() => setPanelOpen((o) => !o)}
+            >
+              <SidebarSimpleIcon
+                weight={ICON_WEIGHT}
+                className="-scale-x-100"
+              />
+            </Button>
+            <DialogClose
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className={cn(PRESS, "text-muted-foreground")}
+                />
+              }
+            >
+              <XIcon />
+              <span className="sr-only">Close</span>
+            </DialogClose>
+          </div>
         </DialogHeader>
         <div
           className={cn(
