@@ -69,4 +69,34 @@ export type StudentAbsence = {
   reason: string;
 };
 
+/** Matches mentor weekly attendance; first Monday of the internship. */
+export const INTERNSHIP_START = "2026-08-31";
+/** Last day on the absences timeline. */
+export const INTERNSHIP_END = "2027-04-30";
+
+/**
+ * Days the internship meets (Wednesdays and Fridays).
+ * ponytail: meeting days are not stored yet; upgrade when school settings have them.
+ */
+export const INTERNSHIP_SESSIONS: string[] = (() => {
+  const out: string[] = [];
+  const end = new Date(`${INTERNSHIP_END}T12:00:00Z`);
+  for (
+    let d = new Date(`${INTERNSHIP_START}T12:00:00Z`);
+    d <= end;
+    d.setUTCDate(d.getUTCDate() + 1)
+  ) {
+    const day = d.getUTCDay();
+    if (day === 3 || day === 5) out.push(d.toISOString().slice(0, 10));
+  }
+  return out;
+})();
+
+if (INTERNSHIP_SESSIONS[0] !== "2026-09-02") {
+  throw new Error("INTERNSHIP_SESSIONS: first Wednesday after start");
+}
+if (!INTERNSHIP_SESSIONS.includes("2026-09-04")) {
+  throw new Error("INTERNSHIP_SESSIONS: first Friday after start");
+}
+
 export const UPLOAD_HINT = "PDF or Word (.pdf, .doc, .docx), up to 10 MB";
