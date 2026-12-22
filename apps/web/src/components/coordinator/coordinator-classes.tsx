@@ -628,7 +628,7 @@ function AddStudentsDialog({
         if (!open && !saving) onClose();
       }}
     >
-      <DialogContent className="flex max-h-[min(36rem,85dvh)] flex-col sm:max-w-md">
+      <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>Add students to {group.name}</DialogTitle>
           <DialogDescription>
@@ -655,9 +655,9 @@ function AddStudentsDialog({
             className="pl-8"
           />
         </div>
-        <ul className="-mx-1 min-h-32 flex-1 overflow-y-auto px-1 text-xs">
+        <ul className="-mx-1 max-h-64 overflow-y-auto px-1">
           {matches.length === 0 ? (
-            <li className="px-2 py-6 text-center text-muted-foreground">
+            <li className="px-2 py-3 text-center text-muted-foreground">
               {others.length === 0
                 ? "Everyone is already here."
                 : "No students match."}
