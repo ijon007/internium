@@ -70,7 +70,7 @@ export function PeriodPicker({
           <Button
             variant="outline"
             size="lg"
-            className="w-fit min-w-44 justify-start gap-1.5 self-start tabular-nums"
+            className="w-full justify-start gap-1.5 tabular-nums"
           />
         }
       >
