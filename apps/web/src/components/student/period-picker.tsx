@@ -70,7 +70,7 @@ export function PeriodPicker({
           <Button
             variant="outline"
             size="lg"
-            className="w-full justify-start gap-1.5 tabular-nums"
+            className="w-fit min-w-44 justify-start gap-1.5 self-start tabular-nums"
           />
         }
       >
@@ -84,7 +84,8 @@ export function PeriodPicker({
           className="ml-auto size-3 text-muted-foreground"
         />
       </PopoverTrigger>
-      <PopoverContent align="start" className={cn("gap-2", kind === "month" ? "w-60" : "w-72")}>
+      <PopoverContent align="start" className="gap-2"
+        style={{ width: kind === "month" ? 240 : 288 }}>
         <div className="flex items-center justify-between">
           <Button
             variant="ghost"
