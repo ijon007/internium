@@ -149,8 +149,8 @@ function DocumentPane({
         )}
       </section>
 
-      <aside className="flex min-h-0 flex-col border-t text-xs md:border-t-0 md:border-l">
-        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-5">
+      <aside className="flex flex-col border-t text-xs md:min-h-0 md:border-t-0 md:border-l">
+        <div className="flex flex-col gap-5 p-5 md:min-h-0 md:flex-1 md:overflow-y-auto">
           {file.versions.length > 1 ? (
             <SheetSection title="Versions" count={file.versions.length}>
               <ul className={SHEET_LIST}>
