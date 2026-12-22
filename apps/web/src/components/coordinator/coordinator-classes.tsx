@@ -629,94 +629,98 @@ function AddStudentsDialog({
       }}
     >
       <DialogContent className="sm:max-w-sm">
-        <DialogHeader>
-          <DialogTitle>Add students to {group.name}</DialogTitle>
-          <DialogDescription>
-            Students in another class move here.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="relative">
-          <MagnifyingGlassIcon
-            weight={ICON_WEIGHT}
-            className="-translate-y-1/2 absolute top-1/2 left-2.5 size-3.5 text-muted-foreground"
-          />
-          <Input
-            autoFocus
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && matches.length === 1 && matches[0]) {
-                const id = matches[0].id;
-                setPicked((cur) => (cur.includes(id) ? cur : [...cur, id]));
-              }
-            }}
-            placeholder="Search by name or email"
-            aria-label="Search students"
-            className="pl-8"
-          />
-        </div>
-        <ul className="-mx-1 max-h-64 overflow-y-auto px-1">
-          {matches.length === 0 ? (
-            <li className="px-2 py-3 text-center text-muted-foreground">
-              {others.length === 0
-                ? "Everyone is already here."
-                : "No students match."}
-            </li>
-          ) : (
-            matches.map((s) => {
-              const checked = picked.includes(s.id);
-              return (
-                <li key={s.id}>
-                  <label
-                    htmlFor={`add-student-${s.id}`}
-                    className={cn(
-                      SHEET_ROW,
-                      "cursor-pointer gap-3",
-                      checked && "bg-muted",
-                    )}
-                  >
-                    <Checkbox
-                      id={`add-student-${s.id}`}
-                      checked={checked}
-                      onCheckedChange={(on) =>
-                        setPicked((cur) =>
-                          on ? [...cur, s.id] : cur.filter((id) => id !== s.id),
-                        )
-                      }
-                    />
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate font-medium">{s.name}</span>
-                      <span className="truncate text-muted-foreground">
-                        {s.email}
+        <div className="flex flex-col gap-4">
+          <DialogHeader>
+            <DialogTitle>Add students to {group.name}</DialogTitle>
+            <DialogDescription>
+              Students in another class move here.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="relative">
+            <MagnifyingGlassIcon
+              weight={ICON_WEIGHT}
+              className="-translate-y-1/2 absolute top-1/2 left-2.5 size-3.5 text-muted-foreground"
+            />
+            <Input
+              autoFocus
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && matches.length === 1 && matches[0]) {
+                  const id = matches[0].id;
+                  setPicked((cur) => (cur.includes(id) ? cur : [...cur, id]));
+                }
+              }}
+              placeholder="Search by name or email"
+              aria-label="Search students"
+              className="pl-8"
+            />
+          </div>
+          <ul className="-mx-1 max-h-64 overflow-y-auto px-1">
+            {matches.length === 0 ? (
+              <li className="px-2 py-3 text-center text-muted-foreground">
+                {others.length === 0
+                  ? "Everyone is already here."
+                  : "No students match."}
+              </li>
+            ) : (
+              matches.map((s) => {
+                const checked = picked.includes(s.id);
+                return (
+                  <li key={s.id}>
+                    <label
+                      htmlFor={`add-student-${s.id}`}
+                      className={cn(
+                        SHEET_ROW,
+                        "cursor-pointer gap-3",
+                        checked && "bg-muted",
+                      )}
+                    >
+                      <Checkbox
+                        id={`add-student-${s.id}`}
+                        checked={checked}
+                        onCheckedChange={(on) =>
+                          setPicked((cur) =>
+                            on
+                              ? [...cur, s.id]
+                              : cur.filter((id) => id !== s.id),
+                          )
+                        }
+                      />
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="truncate font-medium">{s.name}</span>
+                        <span className="truncate text-muted-foreground">
+                          {s.email}
+                        </span>
                       </span>
-                    </span>
-                    <span className="shrink-0 text-muted-foreground">
-                      {s.classId ? classNameOf(s.classId) : "No class"}
-                    </span>
-                  </label>
-                </li>
-              );
-            })
-          )}
-        </ul>
-        <DialogFooter>
-          <Button
-            variant="ghost"
-            className={PRESS}
-            disabled={saving}
-            onClick={onClose}
-          >
-            Cancel
-          </Button>
-          <Button
-            className={PRESS}
-            disabled={picked.length === 0 || saving}
-            onClick={save}
-          >
-            <PlusIcon weight="bold" />
-            {picked.length > 0 ? `Add ${picked.length}` : "Add"}
-          </Button>
-        </DialogFooter>
+                      <span className="shrink-0 text-muted-foreground">
+                        {s.classId ? classNameOf(s.classId) : "No class"}
+                      </span>
+                    </label>
+                  </li>
+                );
+              })
+            )}
+          </ul>
+          <DialogFooter>
+            <Button
+              variant="ghost"
+              className={PRESS}
+              disabled={saving}
+              onClick={onClose}
+            >
+              Cancel
+            </Button>
+            <Button
+              className={PRESS}
+              disabled={picked.length === 0 || saving}
+              onClick={save}
+            >
+              <PlusIcon weight="bold" />
+              {picked.length > 0 ? `Add ${picked.length}` : "Add"}
+            </Button>
+          </DialogFooter>
+        </div>
       </DialogContent>
     </Dialog>
   );
