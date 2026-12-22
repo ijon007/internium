@@ -84,7 +84,7 @@ export function PeriodPicker({
           className="ml-auto size-3 text-muted-foreground"
         />
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-(--anchor-width) gap-2">
+      <PopoverContent align="start" className={cn("gap-2", kind === "month" ? "w-60" : "w-72")}>
         <div className="flex items-center justify-between">
           <Button
             variant="ghost"
@@ -120,7 +120,6 @@ export function PeriodPicker({
                 <Button
                   key={period}
                   variant={selected ? "default" : "ghost"}
-                  size="lg"
                   aria-pressed={selected}
                   aria-label={`${periodLabel("month", period)}${status ? `, ${STATUS_LABELS[status]}` : ""}`}
                   title={status ? STATUS_LABELS[status] : undefined}
