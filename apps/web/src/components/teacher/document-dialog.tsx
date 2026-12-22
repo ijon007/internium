@@ -1,0 +1,255 @@
+"use client";
+
+import { api } from "@internium/backend/convex/_generated/api";
+import { Button } from "@internium/ui/components/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@internium/ui/components/dialog";
+import { Textarea } from "@internium/ui/components/textarea";
+import {
+  ArrowUUpLeftIcon,
+  ChatTextIcon,
+  CheckCircleIcon,
+} from "@phosphor-icons/react";
+import { useMutation } from "convex/react";
+import type { FunctionArgs } from "convex/server";
+import { useRef, useState } from "react";
+import { toast } from "sonner";
+import { formatDate, PRESS } from "@/components/admin/admin-table";
+import { DocumentReader } from "@/components/documents/document-viewer";
+import {
+  SHEET_LIST,
+  SHEET_ROW,
+  SheetSection,
+} from "@/components/sheet-section";
+import { StatusBadge } from "@/components/status-badge";
+import { versionFile } from "@/components/student/student-documents";
+import { StudentDocumentList } from "@/components/teacher/student-document-list";
+import { ICON_WEIGHT } from "@/constants/navigation";
+import type { ReviewComment, ReviewItem } from "@/constants/teacher";
+import { useRetained } from "@/hooks/use-retained";
+import { teacherError } from "@/lib/teacher-error";
+import { cn } from "@/lib/utils";
+
+type Action = ReviewComment["action"];
+
+const ACTION_LABELS: Record<Action, string> = {
+  commented: "Comment added",
+  approved: "Approved",
+  returned: "Returned",
+};
+
+/** One place to read, comment on and review everything a student submitted. */
+export function DocumentDialog({
+  item,
+  onSelect,
+  onClose,
+  onReviewed,
+}: {
+  item: ReviewItem | null;
+  onSelect: (fileId: string) => void;
+  onClose: () => void;
+  /** Runs after an approve or return, e.g. to open the next waiting document. */
+  onReviewed?: () => void;
+}) {
+  const shown = useRetained(item);
+  if (!shown) return null;
+  const { file, student } = shown;
+
+  return (
+    <Dialog open={item !== null} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="flex h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(1280px,95vw)]">
+        <DialogHeader className="shrink-0 border-b py-3.5 pr-12 pl-5">
+          <DialogTitle className="flex items-center gap-2">
+            {file.label}
+            <StatusBadge status={file.status} />
+          </DialogTitle>
+          <DialogDescription>
+            {student.name} · {student.className || "—"}
+            {file.uploadedAt ? ` · Uploaded ${formatDate(file.uploadedAt)}` : ""}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid min-h-0 flex-1 overflow-y-auto md:grid-cols-[15rem_minmax(0,1fr)_17rem] md:grid-rows-[minmax(0,1fr)] md:overflow-hidden">
+          <nav
+            aria-label={`Documents of ${student.name}`}
+            className="flex flex-col gap-5 overflow-y-auto border-b p-5 text-xs max-md:max-h-52 md:border-r md:border-b-0"
+          >
+            <StudentDocumentList
+              student={student}
+              activeId={file.id}
+              onOpen={(f) => onSelect(f.id)}
+            />
+          </nav>
+          <DocumentPane key={file.id} item={shown} onReviewed={onReviewed} />
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function DocumentPane({
+  item: { file, student },
+  onReviewed,
+}: {
+  item: ReviewItem;
+  onReviewed?: () => void;
+}) {
+  const addComment = useMutation(api.teacher.comment);
+  const reviewDoc = useMutation(api.teacher.review);
+  const [versionId, setVersionId] = useState<string | null>(null);
+  const [text, setText] = useState("");
+  const [invalid, setInvalid] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const textRef = useRef<HTMLTextAreaElement>(null);
+  const version =
+    file.versions.find((v) => v.id === versionId) ?? file.versions[0];
+  const firstName = student.name.split(" ")[0];
+
+  function submit(action: Action) {
+    const comment = text.trim();
+    if (action !== "approved" && !comment) {
+      setInvalid(true);
+      textRef.current?.focus();
+      return;
+    }
+    const id = file.id as FunctionArgs<typeof api.teacher.review>["id"];
+    setBusy(true);
+    (action === "commented"
+      ? addComment({ id, comment })
+      : reviewDoc({ id, action, comment })
+    )
+      .then(() => {
+        setText("");
+        toast.success(ACTION_LABELS[action], {
+          description: `${file.label} · ${student.name}`,
+        });
+        if (action !== "commented") onReviewed?.();
+      }, teacherError)
+      .finally(() => setBusy(false));
+  }
+
+  return (
+    <>
+      <section
+        aria-label="Document"
+        className="flex h-[60dvh] min-w-0 flex-col md:h-auto md:min-h-0"
+      >
+        {version ? (
+          <DocumentReader key={version.id} file={versionFile(version)} />
+        ) : (
+          <p className="m-auto text-xs text-muted-foreground">
+            {firstName} has not submitted this yet.
+          </p>
+        )}
+      </section>
+
+      <aside className="flex min-h-0 flex-col border-t text-xs md:border-t-0 md:border-l">
+        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-5">
+          {file.versions.length > 1 ? (
+            <SheetSection title="Versions" count={file.versions.length}>
+              <ul className={SHEET_LIST}>
+                {file.versions.map((v, i) => (
+                  <li key={v.id}>
+                    <button
+                      type="button"
+                      aria-current={v.id === version?.id || undefined}
+                      onClick={() => setVersionId(v.id)}
+                      className={cn(
+                        SHEET_ROW,
+                        "w-full cursor-pointer text-left",
+                        v.id === version?.id && "bg-muted",
+                      )}
+                    >
+                      <span className="flex-1 font-medium tabular-nums">
+                        {formatDate(v.date)}
+                      </span>
+                      {i === 0 ? (
+                        <span className="text-muted-foreground">Latest</span>
+                      ) : null}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </SheetSection>
+          ) : null}
+          <SheetSection title="Comments" count={file.comments.length}>
+            {file.comments.length === 0 ? (
+              <p className="text-muted-foreground">No comments yet.</p>
+            ) : (
+              file.comments.toReversed().map((c) => (
+                <figure
+                  key={c.id}
+                  className="flex flex-col gap-1 rounded-lg bg-muted/50 px-3 py-2.5"
+                >
+                  <blockquote className="leading-relaxed break-words whitespace-pre-wrap">
+                    {c.body}
+                  </blockquote>
+                  <figcaption className="text-[11px] text-muted-foreground">
+                    {c.author} · {formatDate(c.date)}
+                    {c.action === "commented"
+                      ? ""
+                      : ` · ${ACTION_LABELS[c.action]}`}
+                  </figcaption>
+                </figure>
+              ))
+            )}
+          </SheetSection>
+        </div>
+
+        <div className="flex shrink-0 flex-col gap-2 border-t p-4">
+          <Textarea
+            ref={textRef}
+            value={text}
+            aria-label="Comment"
+            aria-invalid={invalid || undefined}
+            onChange={(e) => {
+              setText(e.target.value);
+              setInvalid(false);
+            }}
+            placeholder={`Comment for ${firstName}`}
+            className="max-h-40"
+          />
+          {invalid ? (
+            <p role="alert" className="text-[11px] text-destructive">
+              Write a comment first.
+            </p>
+          ) : null}
+          <Button
+            variant="outline"
+            className={PRESS}
+            disabled={busy}
+            onClick={() => submit("commented")}
+          >
+            <ChatTextIcon weight={ICON_WEIGHT} />
+            Comment
+          </Button>
+          {file.status === "uploaded" ? (
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                variant="outline"
+                className={PRESS}
+                disabled={busy}
+                onClick={() => submit("returned")}
+              >
+                <ArrowUUpLeftIcon weight={ICON_WEIGHT} />
+                Return
+              </Button>
+              <Button
+                className={PRESS}
+                disabled={busy}
+                onClick={() => submit("approved")}
+              >
+                <CheckCircleIcon weight={ICON_WEIGHT} />
+                Approve
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      </aside>
+    </>
+  );
+}

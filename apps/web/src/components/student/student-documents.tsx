@@ -142,7 +142,7 @@ export function AttachmentCard({ file, onOpen }: { file: ViewerFile; onOpen: () 
   );
 }
 
-function versionFile(v: DocVersion): ViewerFile {
+export function versionFile(v: DocVersion): ViewerFile {
   return { name: v.file, url: v.url ?? "", meta: `${v.size} · ${formatDate(v.date)}` };
 }
 

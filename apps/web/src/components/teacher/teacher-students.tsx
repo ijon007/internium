@@ -15,12 +15,12 @@ import {
   BriefcaseIcon,
   ChatCircleIcon,
   DotsThreeIcon,
+  FilesIcon,
   MagnifyingGlassIcon,
   UserIcon,
   UserMinusIcon,
 } from "@phosphor-icons/react";
 import { useMutation } from "convex/react";
-import type { FunctionArgs } from "convex/server";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -32,11 +32,12 @@ import {
   formatDate,
 } from "@/components/admin/admin-table";
 import { AddAbsenceDialog } from "@/components/teacher/add-absence-dialog";
-import { ReviewSheet } from "@/components/teacher/review-sheet";
+import { DocumentDialog } from "@/components/teacher/document-dialog";
 import { StudentSheet } from "@/components/teacher/student-sheet";
 import { ICON_WEIGHT } from "@/constants/navigation";
 import {
   ABSENCE_THRESHOLD,
+  allDocuments,
   docsApproved,
   TEACHER_DOC_TYPES,
   type TeacherFile,
@@ -57,7 +58,6 @@ function useMessage() {
 
 export function TeacherStudents() {
   const { students, classes } = useTeacherWorkspace();
-  const reviewDoc = useMutation(api.teacher.review);
   const recordAbsence = useMutation(api.teacher.addAbsence);
   const [query, setQuery] = useState("");
   const [classId, setClassId] = useState("all");
@@ -80,18 +80,7 @@ export function TeacherStudents() {
     ),
   ];
 
-  const docItems = shown
-    ? shown.files
-        .filter((file) => file.status !== "generated")
-        .map((file) => ({ key: file.id, student: shown, file }))
-    : [];
-  const reviewing = docItems.find((i) => i.file.id === fileId) ?? null;
-  const shownReview = useRetained(reviewing);
-  const reviewIndex = shownReview
-    ? docItems.findIndex((i) => i.file.id === shownReview.file.id)
-    : -1;
-  const prevDoc = docItems[reviewIndex - 1];
-  const nextDoc = reviewIndex >= 0 ? docItems[reviewIndex + 1] : undefined;
+  const openDoc = allDocuments(students).find((i) => i.key === fileId) ?? null;
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -188,6 +177,8 @@ export function TeacherStudents() {
         {visible.map((s) => {
           const done = docsApproved(s);
           const over = s.absences.length > ABSENCE_THRESHOLD;
+          const firstDoc =
+            s.files.find((f) => f.status === "uploaded") ?? s.files.at(-1);
           return (
             <tr
               key={s.id}
@@ -199,15 +190,25 @@ export function TeacherStudents() {
               <td className={CELL}>{s.companyName || "—"}</td>
               <td className={CELL}>{s.mentor?.name ?? "—"}</td>
               <td className={CELL}>
-                <div className="flex items-center gap-2">
-                  <span className="w-6 text-muted-foreground tabular-nums">
+                <button
+                  type="button"
+                  disabled={!firstDoc}
+                  title={firstDoc ? "Open documents" : "Nothing submitted yet"}
+                  aria-label={`Open documents of ${s.name}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (firstDoc) setFileId(firstDoc.id);
+                  }}
+                  className="-mx-2 flex items-center gap-2 rounded-md px-2 py-1 transition-colors enabled:hover:bg-muted"
+                >
+                  <span className="w-6 text-left text-muted-foreground tabular-nums">
                     {done}/{TEACHER_DOC_TYPES.length}
                   </span>
                   <Progress
                     value={(done / TEACHER_DOC_TYPES.length) * 100}
                     className="w-16"
                   />
-                </div>
+                </button>
               </td>
               <td
                 className={cn(
@@ -248,6 +249,13 @@ export function TeacherStudents() {
                       <UserIcon weight={ICON_WEIGHT} />
                       Open
                     </DropdownMenuItem>
+                    <DropdownMenuItem
+                      disabled={!firstDoc}
+                      onClick={() => firstDoc && setFileId(firstDoc.id)}
+                    >
+                      <FilesIcon weight={ICON_WEIGHT} />
+                      View documents
+                    </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => setAbsenceFor(s.id)}>
                       <UserMinusIcon weight={ICON_WEIGHT} />
                       Add absence
@@ -278,39 +286,17 @@ export function TeacherStudents() {
           student={shown}
           tab={tab}
           onTabChange={setTab}
-          onClose={() => {
-            setOpenId(null);
-            setFileId(null);
-          }}
+          onClose={() => setOpenId(null)}
           onOpenDocument={(file: TeacherFile) => setFileId(file.id)}
           onAddAbsence={() => setAbsenceFor(shown.id)}
           onMessage={message}
         />
       ) : null}
-      {shownReview ? (
-        <ReviewSheet
-          open={reviewing !== null && openStudent !== null}
-          item={shownReview}
-          index={Math.max(reviewIndex, 0)}
-          total={docItems.length}
-          onPrev={prevDoc ? () => setFileId(prevDoc.file.id) : undefined}
-          onNext={nextDoc ? () => setFileId(nextDoc.file.id) : undefined}
-          onClose={() => setFileId(null)}
-          onReview={(action, comment) => {
-            reviewDoc({
-              id: shownReview.file.id as FunctionArgs<
-                typeof api.teacher.review
-              >["id"],
-              action,
-              comment,
-            }).then(() => {
-              toast.success(action === "approved" ? "Approved" : "Returned", {
-                description: `${shownReview.file.label} · ${shownReview.student.name}`,
-              });
-            }, teacherError);
-          }}
-        />
-      ) : null}
+      <DocumentDialog
+        item={openDoc}
+        onSelect={setFileId}
+        onClose={() => setFileId(null)}
+      />
 
       <AddAbsenceDialog
         open={absenceStudent !== null}
