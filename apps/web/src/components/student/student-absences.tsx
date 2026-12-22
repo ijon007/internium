@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { AdminPage, SURFACE } from "@/components/admin/admin-table";
 import {
   INTERNSHIP_SESSIONS,
+  INTERNSHIP_START,
   type StudentAbsence,
 } from "@/constants/student";
 import { useStudentWorkspace } from "@/hooks/use-student-workspace";
@@ -22,7 +23,7 @@ const parse = (iso: string) => {
   return new Date(y as number, (m as number) - 1, d);
 };
 
-const localIso = (d = new Date()) =>
+const localIso = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 type Session = {
@@ -47,9 +48,9 @@ function buildSessions(absences: StudentAbsence[], todayKey: string): Session[] 
 
 export function StudentAbsences() {
   const { absences } = useStudentWorkspace();
-  const [today, setToday] = useState(localIso);
+  const [today, setToday] = useState(INTERNSHIP_START);
   useEffect(() => {
-    setToday(localIso());
+    setToday(localIso(new Date()));
   }, []);
   const sessions = buildSessions(absences, today);
   const held = sessions.filter((s) => s.state !== "upcoming");
