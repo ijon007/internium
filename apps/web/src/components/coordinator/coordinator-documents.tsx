@@ -1,7 +1,6 @@
 "use client";
 
 import { Switch } from "@internium/ui/components/switch";
-import { useConvex } from "convex/react";
 import { useEffect, useState } from "react";
 import {
   AdminDropdown,
@@ -11,15 +10,14 @@ import {
   CELL,
 } from "@/components/admin/admin-table";
 import { DOCUMENT_STATUS_STYLES } from "@/components/coordinator/document-status";
-import { DocumentViewer } from "@/components/documents/document-viewer";
+import { DocumentDialog } from "@/components/teacher/document-dialog";
 import {
   DOCUMENT_STATUS_LABELS,
   DOCUMENT_TYPES,
   type DocumentStatus,
 } from "@/constants/coordinator";
 import { useCoordinatorWorkspace } from "@/hooks/use-coordinator-workspace";
-import { openCoordinatorDocument } from "@/lib/coordinator-files";
-import type { ViewerFile } from "@/lib/document-files";
+import { toTeacherFile } from "@/lib/teacher-workspace";
 import { cn } from "@/lib/utils";
 
 const STATUSES = Object.keys(DOCUMENT_STATUS_LABELS) as DocumentStatus[];
@@ -29,11 +27,13 @@ const hasMissing = (
 
 export function CoordinatorDocuments() {
   const { classes: CLASSES, students: STUDENTS } = useCoordinatorWorkspace();
-  const client = useConvex();
   const [classId, setClassId] = useState("all");
   const [status, setStatus] = useState<"all" | DocumentStatus>("all");
   const [onlyMissing, setOnlyMissing] = useState(false);
-  const [viewing, setViewing] = useState<ViewerFile | null>(null);
+  const [viewing, setViewing] = useState<{
+    studentId: string;
+    fileId: string;
+  } | null>(null);
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("missing") === "1") {
@@ -47,6 +47,15 @@ export function CoordinatorDocuments() {
       (status === "all" || Object.values(s.documents).includes(status)) &&
       (!onlyMissing || hasMissing(s)),
   );
+
+  const viewed = STUDENTS.find((s) => s.id === viewing?.studentId);
+  const view = viewed && {
+    name: viewed.name,
+    className: CLASSES.find((c) => c.id === viewed.classId)?.name ?? "",
+    files: viewed.docs.map(toTeacherFile),
+  };
+  const file = view?.files.find((f) => f.id === viewing?.fileId);
+  const item = view && file ? { student: view, file } : null;
 
   return (
     <AdminPage
@@ -131,14 +140,10 @@ export function CoordinatorDocuments() {
                         ? `${d.label}: Missing`
                         : `Open ${d.label}`
                     }
-                    onClick={() =>
-                      void openCoordinatorDocument(
-                        client,
-                        s.files[d.id],
-                        DOCUMENT_STATUS_LABELS[st],
-                        setViewing,
-                      )
-                    }
+                    onClick={() => {
+                      const fileId = s.files[d.id];
+                      if (fileId) setViewing({ studentId: s.id, fileId });
+                    }}
                     className={cn(
                       "inline-flex h-5 min-w-16 items-center justify-center rounded-md px-1.5 text-[10px] font-medium transition-[transform,filter] duration-100 ease-out enabled:cursor-pointer enabled:hover:brightness-95 enabled:active:scale-[0.96]",
                       DOCUMENT_STATUS_STYLES[st],
@@ -154,7 +159,14 @@ export function CoordinatorDocuments() {
         ))}
       </AdminTable>
 
-      <DocumentViewer file={viewing} onClose={() => setViewing(null)} />
+      <DocumentDialog
+        readOnly
+        item={item}
+        onSelect={(fileId) =>
+          setViewing((cur) => (cur ? { ...cur, fileId } : cur))
+        }
+        onClose={() => setViewing(null)}
+      />
     </AdminPage>
   );
 }
