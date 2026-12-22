@@ -51,17 +51,17 @@ export function SignInCard() {
     );
   }
   return (
-    <Card className="grid w-full max-w-4xl gap-0 rounded-2xl p-2 py-2 shadow-xl shadow-black/5 md:min-h-[540px] md:grid-cols-2 motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-[0.98] motion-safe:duration-300">
-      <div className="flex flex-col justify-between gap-12 p-6 md:p-10">
-        <Image
-          src="/logo.png"
-          alt="Internium"
-          width={32}
-          height={32}
-          className="size-8"
-        />
-        <div className="flex flex-col gap-8">
-          <div className="flex flex-col gap-2">
+    <Card className="grid w-full max-w-4xl gap-0 rounded-2xl p-2 py-2 shadow-xl shadow-black/5 md:min-h-[500px] md:grid-cols-2 motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-[0.98] motion-safe:duration-300">
+      <div className="flex flex-col justify-between gap-8 p-6 md:p-8">
+        <div className="flex flex-col gap-6">
+          <Image
+            src="/logo.png"
+            alt="Internium"
+            width={32}
+            height={32}
+            className="size-8"
+          />
+          <div className="flex flex-col gap-1.5">
             <h1 className="font-semibold text-3xl tracking-tight">
               Sign in to Internium
             </h1>
@@ -70,7 +70,7 @@ export function SignInCard() {
               your school Google account or your email.
             </p>
           </div>
-          <div className="flex flex-col gap-5">
+          <div className="flex flex-col gap-4">
             <GoogleSignInButton />
             <FieldSeparator className="**:data-[slot=field-separator-content]:bg-card">
               or

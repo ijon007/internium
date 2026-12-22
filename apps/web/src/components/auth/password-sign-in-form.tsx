@@ -105,7 +105,7 @@ export function PasswordSignInForm({
 
   return (
     <form onSubmit={handleSubmit}>
-      <FieldGroup>
+      <FieldGroup className="gap-3">
         <Field className="gap-1">
           <FieldLabel htmlFor="sign-in-email">Email</FieldLabel>
           <Input
