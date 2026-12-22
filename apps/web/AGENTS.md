@@ -89,7 +89,7 @@ src/lib/utils.ts         cn
 
 These are planned changes. Confirm scope before implementing them.
 
-1. Prioritize readability across roles. Teachers review in one centered dialog (`document-dialog.tsx`) and only one backdrop shows at a time; keep it that way. Keep Internium styling and simple one-time reviews. Group student-created diaries by month and reports by week, with separate statuses, history and review actions per period.
+1. Prioritize readability across roles. Teachers review in one centered dialog (`document-dialog.tsx`) and only one backdrop shows at a time; keep it that way. Students work in one sheet per document (`student-documents.tsx`): pick the month or week, fill in or upload, then versions, then comments. Filling and reading replace the sheet's content instead of stacking. Keep Internium styling and simple one-time reviews. Group student-created diaries by month and reports by week, with separate statuses, history and review actions per period.
 2. Fix Word signature rendering in src/lib/fill-document.ts. A drawn signature currently appears as raw Base64 text. Test preview and download. Plan for printing, ink signatures and scanned copies while retaining originals. Confirm who signs and uploads each copy.
 3. Limit coordinators to viewing and downloading submitted documents, individually or in bulk (bulk download is still open). Missing-document reminders are sent by teachers in-app; email is still open.
 4. Enforce individual teacher assignments in Convex for lists, files, statistics, reminders and approvals. Test with ordinary accounts because developer role switching can mask access issues.
