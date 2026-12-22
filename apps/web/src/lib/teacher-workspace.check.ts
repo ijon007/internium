@@ -1,4 +1,10 @@
-import { docsApproved, reviewQueue, typeStatus } from "@/constants/teacher";
+import {
+  docsApproved,
+  hasMissingDocs,
+  reviewQueue,
+  TEACHER_DOC_TYPES,
+  typeStatus,
+} from "@/constants/teacher";
 import { type TeacherWorkspace, toTeacherStudents } from "./teacher-workspace";
 
 const data = {
@@ -80,6 +86,13 @@ if (student.files[1]?.comments[0]?.body !== "Add hours") {
 if (docsApproved(student) !== 0) throw new Error("approved count");
 if (typeStatus(student, "contract") !== "uploaded")
   throw new Error("type status");
+if (!hasMissingDocs(student)) throw new Error("missing types");
+const complete = TEACHER_DOC_TYPES.map((t) => ({
+  ...student.files[0],
+  type: t.id,
+})) as typeof student.files;
+if (hasMissingDocs({ ...student, files: complete }))
+  throw new Error("nothing missing");
 if (reviewQueue([student]).length !== 1) throw new Error("queue");
 if (student.absences[0]?.recordedBy !== "Teacher") throw new Error("absence");
 

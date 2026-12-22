@@ -40,7 +40,6 @@ import {
   DotsThreeIcon,
   ExportIcon,
   FileArrowUpIcon,
-  FilePlusIcon,
   MagnifyingGlassIcon,
   PlusIcon,
   TrashIcon,
@@ -62,7 +61,6 @@ import {
   PRESS,
 } from "@/components/admin/admin-table";
 import { DocumentStatusBadge } from "@/components/coordinator/document-status";
-import { GenerateDocumentDialog } from "@/components/coordinator/generate-document-dialog";
 import { DocumentViewer } from "@/components/documents/document-viewer";
 import {
   SHEET_LIST,
@@ -741,7 +739,6 @@ function StudentSheet({
   onClose: () => void;
   onAssign: () => void;
 }) {
-  const [generating, setGenerating] = useState(false);
   const [viewing, setViewing] = useState<ViewerFile | null>(null);
   const {
     classes: CLASSES,
@@ -869,20 +866,7 @@ function StudentSheet({
 
             <TabsContent value="documents" className="min-h-0 flex-1">
               <SheetBody>
-                <SheetSection
-                  title="Documents"
-                  action={
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className={PRESS}
-                      onClick={() => setGenerating(true)}
-                    >
-                      <FilePlusIcon weight={ICON_WEIGHT} />
-                      Generate
-                    </Button>
-                  }
-                >
+                <SheetSection title="Documents">
                   <ul className={SHEET_LIST}>
                     {DOCUMENT_TYPES.map((d) => (
                       <li key={d.id}>
@@ -944,12 +928,6 @@ function StudentSheet({
         </SheetContent>
         <DocumentViewer file={viewing} onClose={() => setViewing(null)} />
       </Sheet>
-      <GenerateDocumentDialog
-        open={generating}
-        onOpenChange={setGenerating}
-        students={[student]}
-        initialStudentIds={[student.id]}
-      />
     </>
   );
 }

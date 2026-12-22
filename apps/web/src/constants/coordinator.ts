@@ -130,14 +130,6 @@ export const STUDENTS: Student[] = [
   { id: "s-8", name: "Leo Brandt", email: "leo.brandt@internium.app", phone: "+49 151 100 008", birthDate: "2007-12-01", classId: "c-4", companyId: "co-1", mentorId: "m-2", documents: docs("approved", "approved", "approved", "approved", "approved"), absences: [] },
 ];
 
-export const DOCUMENT_TEMPLATES = [
-  { id: "agreement", label: "Internship agreement", description: "Three-party contract for school, student, and company." },
-  { id: "plan", label: "Training plan", description: "Goals and tasks agreed with the business mentor." },
-  { id: "diary", label: "Diary", description: "Monthly record of attendance, tasks, and skills learned." },
-  { id: "evaluation", label: "Evaluation", description: "Weekly review of hours, progress, and next steps." },
-  { id: "certificate", label: "Certificate", description: "End-of-practice confirmation with hours." },
-] as const;
-
 export function docProgress(student: Student) {
   return Object.values(student.documents).filter((s) => s === "approved").length;
 }

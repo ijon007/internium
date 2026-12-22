@@ -101,6 +101,11 @@ export function typeStatus(
   return "missing";
 }
 
+/** True when a document type has no file yet, or a started month or week was never submitted. */
+export const hasMissingDocs = (s: TeacherStudent) =>
+  s.files.some((file) => file.status === "generated") ||
+  TEACHER_DOC_TYPES.some((t) => !s.files.some((file) => file.type === t.id));
+
 export function allDocuments(students: TeacherStudent[]): ReviewItem[] {
   return students.flatMap((student) =>
     student.files.map((file) => ({

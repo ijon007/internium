@@ -1,6 +1,15 @@
 "use client";
 
 import { api } from "@internium/backend/convex/_generated/api";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@internium/ui/components/alert-dialog";
 import { Button } from "@internium/ui/components/button";
 import {
   DropdownMenu,
@@ -12,11 +21,13 @@ import {
 import { Input } from "@internium/ui/components/input";
 import { Progress } from "@internium/ui/components/progress";
 import {
+  BellRingingIcon,
   BriefcaseIcon,
   ChatCircleIcon,
   DotsThreeIcon,
   FilesIcon,
   MagnifyingGlassIcon,
+  PaperPlaneTiltIcon,
   UserIcon,
   UserMinusIcon,
 } from "@phosphor-icons/react";
@@ -30,6 +41,7 @@ import {
   AdminTableEmpty,
   CELL,
   formatDate,
+  PRESS,
 } from "@/components/admin/admin-table";
 import { AddAbsenceDialog } from "@/components/teacher/add-absence-dialog";
 import { DocumentDialog } from "@/components/teacher/document-dialog";
@@ -39,6 +51,7 @@ import {
   ABSENCE_THRESHOLD,
   allDocuments,
   docsApproved,
+  hasMissingDocs,
   TEACHER_DOC_TYPES,
   type TeacherFile,
   type TeacherStudent,
@@ -59,6 +72,10 @@ function useMessage() {
 export function TeacherStudents() {
   const { students, classes } = useTeacherWorkspace();
   const recordAbsence = useMutation(api.teacher.addAbsence);
+  const remindMissing = useMutation(api.teacher.remindMissing);
+  const [remindIds, setRemindIds] = useState<string[] | null>(null);
+  const [sending, setSending] = useState(false);
+  const remindCount = useRetained(remindIds)?.length ?? 0;
   const [query, setQuery] = useState("");
   const [classId, setClassId] = useState("all");
   const [companyId, setCompanyId] = useState("all");
@@ -103,6 +120,26 @@ export function TeacherStudents() {
           : s.absences.length > ABSENCE_THRESHOLD)),
   );
 
+  const missing = visible.filter(hasMissingDocs);
+
+  function sendReminder() {
+    if (!remindIds) return;
+    setSending(true);
+    remindMissing({ studentIds: remindIds })
+      .then((sent) => {
+        if (sent > 0)
+          toast.success("Reminder sent", {
+            description: `${sent} ${sent === 1 ? "student" : "students"} notified`,
+          });
+        else
+          toast.error("Nobody was notified", {
+            description: "No active account, or document notifications are off.",
+          });
+        setRemindIds(null);
+      }, teacherError)
+      .finally(() => setSending(false));
+  }
+
   function open(s: TeacherStudent, nextTab = "info") {
     setTab(nextTab);
     setOpenId(s.id);
@@ -112,6 +149,17 @@ export function TeacherStudents() {
     <AdminPage
       title="My Students"
       description="Placements, document progress, and absences."
+      actions={
+        <Button
+          variant="outline"
+          className={PRESS}
+          disabled={missing.length === 0}
+          onClick={() => setRemindIds(missing.map((s) => s.id))}
+        >
+          <BellRingingIcon weight={ICON_WEIGHT} />
+          Remind missing
+        </Button>
+      }
     >
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-48 flex-1">
@@ -256,6 +304,13 @@ export function TeacherStudents() {
                       <FilesIcon weight={ICON_WEIGHT} />
                       View documents
                     </DropdownMenuItem>
+                    <DropdownMenuItem
+                      disabled={!hasMissingDocs(s)}
+                      onClick={() => setRemindIds([s.id])}
+                    >
+                      <BellRingingIcon weight={ICON_WEIGHT} />
+                      Remind about documents
+                    </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => setAbsenceFor(s.id)}>
                       <UserMinusIcon weight={ICON_WEIGHT} />
                       Add absence
@@ -297,6 +352,28 @@ export function TeacherStudents() {
         onSelect={setFileId}
         onClose={() => setFileId(null)}
       />
+
+      <AlertDialog
+        open={remindIds !== null}
+        onOpenChange={(o) => !o && setRemindIds(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Send reminder?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {remindCount} {remindCount === 1 ? "student" : "students"} will
+              get a notification listing their missing documents.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <Button className={PRESS} disabled={sending} onClick={sendReminder}>
+              <PaperPlaneTiltIcon weight={ICON_WEIGHT} />
+              Send reminder
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AddAbsenceDialog
         open={absenceStudent !== null}

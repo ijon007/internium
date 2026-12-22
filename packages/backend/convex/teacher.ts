@@ -15,6 +15,13 @@ import {
 import { canSwitchDashboardRoles, getAccount } from "./users";
 
 const DAY_HOURS = 8;
+const DOCUMENT_TYPES = [
+  "agreement",
+  "diary",
+  "plan",
+  "evaluation",
+  "certificate",
+] as const;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 type Scope = {
@@ -376,6 +383,45 @@ export const review = mutation({
       },
       { except: scope.user._id },
     );
+  },
+});
+
+/** In-app reminder listing what each student has not submitted yet. Returns how many were notified. */
+export const remindMissing = mutation({
+  args: { studentIds: v.array(v.string()) },
+  handler: async (ctx, { studentIds }) => {
+    const scope = await requireTeacher(ctx);
+    if (studentIds.length < 1 || studentIds.length > 250)
+      throw new ConvexError("Choose 1 to 250 students");
+    let sent = 0;
+    for (const studentId of new Set(studentIds)) {
+      const student = await rosterById(ctx, studentId);
+      const group = student?.classId ? await ctx.db.get(student.classId) : null;
+      if (!student || !isMine(scope, student, group))
+        throw new ConvexError("Student not found");
+      const files = await ctx.db
+        .query("coordinatorDocuments")
+        .withIndex("by_student_email", (q) =>
+          q.eq("studentEmail", student.email),
+        )
+        .collect();
+      const missing = DOCUMENT_TYPES.flatMap((type) => {
+        const rows = files.filter((file) => file.type === type);
+        if (rows.length === 0) return [documentLabel(type)];
+        return rows
+          .filter((file) => file.status === "generated")
+          .map((file) => documentLabel(type, file.period));
+      });
+      if (missing.length === 0) continue;
+      sent += await notifyUsers(ctx, await usersByEmail(ctx, [student.email]), {
+        category: "documents",
+        title: "Documents missing",
+        body: `${displayName(scope.user)} reminded you to submit: ${missing.join(", ")}.`,
+        href: "/dashboard/student/documents",
+        key: "documents:reminder",
+      });
+    }
+    return sent;
   },
 });
 
