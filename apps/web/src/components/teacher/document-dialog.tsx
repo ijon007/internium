@@ -13,9 +13,7 @@ import {
 } from "@internium/ui/components/dialog";
 import { Textarea } from "@internium/ui/components/textarea";
 import {
-  ArrowUUpLeftIcon,
-  ChatTextIcon,
-  CheckCircleIcon,
+  PaperPlaneRightIcon,
   SidebarSimpleIcon,
   XIcon,
 } from "@phosphor-icons/react";
@@ -87,7 +85,7 @@ export function DocumentDialog({
           <div className="flex shrink-0 items-center">
             <Button
               variant="ghost"
-              size="icon-sm"
+              size="icon"
               aria-label={panelOpen ? "Hide comments" : "Show comments"}
               aria-pressed={panelOpen}
               className={cn(PRESS, "text-muted-foreground")}
@@ -102,7 +100,7 @@ export function DocumentDialog({
               render={
                 <Button
                   variant="ghost"
-                  size="icon-sm"
+                  size="icon"
                   className={cn(PRESS, "text-muted-foreground")}
                 />
               }
@@ -272,54 +270,74 @@ function DocumentPane({
           </SheetAccordionSection>
         </Accordion>
 
-        <div className="flex shrink-0 flex-col gap-2 border-t p-3">
-          <Textarea
-            ref={textRef}
-            value={text}
-            aria-label="Comment"
-            aria-invalid={invalid || undefined}
-            onChange={(e) => {
-              setText(e.target.value);
-              setInvalid(false);
-            }}
-            placeholder={`Comment for ${firstName}`}
-            className="max-h-40"
-          />
-          {invalid ? (
-            <p role="alert" className="text-[11px] text-destructive">
-              Write a comment first.
-            </p>
-          ) : null}
-          <Button
-            variant="outline"
-            className={PRESS}
-            disabled={busy}
-            onClick={() => submit("commented")}
+        <div className="shrink-0 border-t p-3">
+          <div
+            className={cn(
+              "rounded-lg border border-input bg-background transition-[box-shadow,border-color] duration-150 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30",
+              invalid &&
+                "border-destructive ring-2 ring-destructive/20 dark:border-destructive/50",
+            )}
           >
-            <ChatTextIcon weight={ICON_WEIGHT} />
-            Comment
-          </Button>
-          {file.status === "uploaded" ? (
-            <div className="grid grid-cols-2 gap-2">
-              <Button
-                variant="outline"
-                className={PRESS}
-                disabled={busy}
-                onClick={() => submit("returned")}
+            <Textarea
+              ref={textRef}
+              value={text}
+              rows={2}
+              aria-label="Comment"
+              aria-invalid={invalid || undefined}
+              onChange={(e) => {
+                setText(e.target.value);
+                setInvalid(false);
+              }}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" || e.shiftKey) return;
+                e.preventDefault();
+                submit("commented");
+              }}
+              placeholder={`Comment for ${firstName}`}
+              className="max-h-32 min-h-12 rounded-lg border-0 bg-transparent px-2.5 py-2 shadow-none focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent"
+            />
+            {invalid ? (
+              <p
+                role="alert"
+                className="px-2.5 pb-1 text-[11px] text-destructive"
               >
-                <ArrowUUpLeftIcon weight={ICON_WEIGHT} />
-                Return
-              </Button>
+                Write a comment first.
+              </p>
+            ) : null}
+            <div className="flex items-center gap-1 px-1.5 pb-1.5">
+              {file.status === "uploaded" ? (
+                <>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className={PRESS}
+                    disabled={busy}
+                    onClick={() => submit("returned")}
+                  >
+                    Return
+                  </Button>
+                  <Button
+                    size="sm"
+                    className={PRESS}
+                    disabled={busy}
+                    onClick={() => submit("approved")}
+                  >
+                    Approve
+                  </Button>
+                </>
+              ) : null}
               <Button
-                className={PRESS}
-                disabled={busy}
-                onClick={() => submit("approved")}
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Send comment"
+                className={cn(PRESS, "ml-auto")}
+                disabled={busy || !text.trim()}
+                onClick={() => submit("commented")}
               >
-                <CheckCircleIcon weight={ICON_WEIGHT} />
-                Approve
+                <PaperPlaneRightIcon weight={ICON_WEIGHT} />
               </Button>
             </div>
-          ) : null}
+          </div>
         </div>
       </aside>
     </>
